@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
+import { compressResponses } from './common/compression';
 import { API_VERSION } from './common/version';
 import { config } from './config/config';
 
@@ -28,6 +29,7 @@ export function configureApp(app: INestApplication): void {
     }),
   );
   app.use(express.urlencoded({ limit: '2mb', extended: true }));
+  app.use(compressResponses());
   app.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
     res.setHeader('X-Yakunex-Version', API_VERSION);
     next();

@@ -41,6 +41,7 @@ interface WorkspaceMetrics {
     taskTitle: string;
     startedAt: string;
   } | null;
+  myTasksCount?: number;
   myTasks: Array<{
     id: string;
     code: string;
@@ -562,7 +563,7 @@ export default function DashboardPage() {
       <section aria-label="My summary" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
         <StatCard
           label="My assigned tasks"
-          value={ws?.myTasks.length ?? 0}
+          value={ws?.myTasksCount ?? ws?.myTasks.length ?? 0}
           hint={`${ws?.openTasks ?? 0} open across team`}
           icon={<ListChecks className="h-4 w-4" />}
         />

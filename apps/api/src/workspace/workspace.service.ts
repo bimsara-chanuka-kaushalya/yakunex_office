@@ -304,6 +304,8 @@ export interface ChatChannelItem {
 
 export interface ChatMessageItem {
   id: string;
+  /** MIME type of the attachment (kept when the file data moves to the blob store). */
+  attachmentType?: string | null;
   channelId: string;
   senderId: string;
   senderName: string;
@@ -1136,6 +1138,8 @@ export class WorkspaceService implements OnModuleInit {
 
   private static readonly MAX_MESSAGES_PER_CHANNEL = 2000;
   private static readonly MAX_NOTIFICATIONS = 1000;
+  /** Most recent notifications sent to a client (list + unread badges). */
+  private static readonly NOTIFICATIONS_PAGE = 150;
 
   private captureState(): Record<string, unknown> {
     const self = this as unknown as Record<string, unknown>;
@@ -1193,6 +1197,100 @@ export class WorkspaceService implements OnModuleInit {
   }
 
   /** Keeps the shared snapshot bounded: chat history per channel and the notification feed. */
+  // ─── File store: big attachments live in their own rows, not in workspace_state ──
+  /** Recently used files (data URLs) by blob key, so most downloads skip the database. */
+  private blobCache = new Map<string, string>();
+  private static readonly BLOB_CACHE_MAX = 80;
+
+  private cacheBlob(key: string, dataUrl: string) {
+    this.blobCache.delete(key);
+    this.blobCache.set(key, dataUrl);
+    while (this.blobCache.size > WorkspaceService.BLOB_CACHE_MAX) {
+      const oldest = this.blobCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.blobCache.delete(oldest);
+    }
+  }
+
+  /**
+   * Moves inline files (chat attachments, document uploads) out of the snapshot into their own
+   * `blob:*` rows before a save. The snapshot keeps a short `stored:<key>` reference, so every
+   * save stays small (it used to rewrite megabytes of base64 on each change).
+   */
+  private async offloadInlineFiles(orgId: string): Promise<void> {
+    if (!this.prisma.systemSetting?.upsert) return;
+    const jobs: Array<{ key: string; data: string; done: () => void }> = [];
+    for (const m of this.messages) {
+      if (typeof m.attachmentUrl === 'string' && m.attachmentUrl.startsWith('data:')) {
+        const data = m.attachmentUrl;
+        jobs.push({
+          key: `chat:${m.id}`,
+          data,
+          done: () => {
+            m.attachmentType = /^data:([^;,]+)/.exec(data)?.[1] ?? 'application/octet-stream';
+            m.attachmentUrl = `stored:chat:${m.id}`;
+          },
+        });
+      }
+    }
+    for (const d of this.documents) {
+      if (typeof d.fileDataUrl === 'string' && d.fileDataUrl.startsWith('data:')) {
+        jobs.push({ key: `doc:${d.id}`, data: d.fileDataUrl, done: () => (d.fileDataUrl = `stored:doc:${d.id}`) });
+      }
+    }
+    for (const job of jobs) {
+      try {
+        const where = { organizationId_key: { organizationId: orgId, key: `blob:${job.key}` } };
+        const value = { dataUrl: job.data } as Prisma.InputJsonValue;
+        await this.prisma.systemSetting.upsert({ where, update: { value }, create: { organizationId: orgId, key: `blob:${job.key}`, value } });
+        this.cacheBlob(job.key, job.data);
+        job.done();
+      } catch {
+        // Keep it inline this time; the next save retries.
+      }
+    }
+  }
+
+  /** Resolves an inline data URL or a `stored:<key>` reference to the file's data URL. */
+  private async readFileRef(ref: string | null | undefined, organizationId?: string): Promise<string | null> {
+    if (!ref) return null;
+    if (ref.startsWith('data:')) return ref;
+    if (!ref.startsWith('stored:')) return null;
+    const key = ref.slice('stored:'.length);
+    const cached = this.blobCache.get(key);
+    if (cached) return cached;
+    const orgId = await this.resolveOrgId(organizationId);
+    if (!orgId || !this.prisma.systemSetting?.findUnique) return null;
+    const row = await this.prisma.systemSetting
+      .findUnique({ where: { organizationId_key: { organizationId: orgId, key: `blob:${key}` } } })
+      .catch(() => null);
+    const dataUrl = (row?.value as { dataUrl?: unknown } | null)?.dataUrl;
+    if (typeof dataUrl !== 'string') return null;
+    this.cacheBlob(key, dataUrl);
+    return dataUrl;
+  }
+
+  private deleteFileBlobs(keys: string[]) {
+    if (!keys.length) return;
+    for (const k of keys) this.blobCache.delete(k);
+    void this.resolveOrgId()
+      .then((orgId) =>
+        orgId
+          ? this.prisma.systemSetting?.deleteMany?.({ where: { organizationId: orgId, key: { in: keys.map((k) => `blob:${k}`) } } })
+          : undefined,
+      )
+      .catch(() => undefined);
+  }
+
+  private static decodeDataUrl(dataUrl: string): { mime: string; data: Buffer } | null {
+    const match = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(dataUrl);
+    if (!match) return null;
+    return {
+      mime: match[1] || 'application/octet-stream',
+      data: match[2] ? Buffer.from(match[3], 'base64') : Buffer.from(decodeURIComponent(match[3])),
+    };
+  }
+
   private pruneState(): void {
     const maxPerChannel = WorkspaceService.MAX_MESSAGES_PER_CHANNEL;
     const counts = new Map<string, number>();
@@ -1231,14 +1329,17 @@ export class WorkspaceService implements OnModuleInit {
   private async loadRemoteSnapshot(organizationId?: string): Promise<boolean> {
     const orgId = await this.resolveOrgId(organizationId);
     if (!orgId || !this.prisma.systemSetting?.findUnique) return false;
-    const row = await this.prisma.systemSetting.findUnique({
-      where: { organizationId_key: { organizationId: orgId, key: 'workspace_state' } },
-    });
-    if (!row?.value || typeof row.value !== 'object') return true;
-    const rowUpdatedAt = row.updatedAt instanceof Date ? row.updatedAt : null;
-    if (rowUpdatedAt && this.baseUpdatedAt && rowUpdatedAt.getTime() === this.baseUpdatedAt.getTime()) {
+    const where = { organizationId_key: { organizationId: orgId, key: 'workspace_state' } };
+    // Cheap freshness check first: the snapshot can be megabytes, the timestamp is a few bytes.
+    const head = await this.prisma.systemSetting.findUnique({ where, select: { updatedAt: true } });
+    if (!head) return true;
+    const headAt = head.updatedAt instanceof Date ? head.updatedAt : null;
+    if (headAt && this.baseUpdatedAt && headAt.getTime() === this.baseUpdatedAt.getTime()) {
       return true; // nothing new in the database
     }
+    const row = await this.prisma.systemSetting.findUnique({ where });
+    if (!row?.value || typeof row.value !== 'object') return true;
+    const rowUpdatedAt = row.updatedAt instanceof Date ? row.updatedAt : null;
     this.mergeRemoteSnapshot(row.value, rowUpdatedAt);
     return true;
   }
@@ -1270,7 +1371,9 @@ export class WorkspaceService implements OnModuleInit {
     try {
       const done = await this.loadRemoteSnapshot(organizationId);
       if (done) this.lastSnapshotSyncAt = Date.now();
-      if (force) {
+      // Profile pictures change rarely and can be large: even a forced sync refreshes them at most
+      // every 15 s (an own upload updates the cache directly).
+      if (force && Date.now() - this.lastAvatarRefreshAt > 15_000) {
         await this.refreshAvatarCache(organizationId, true);
       } else {
         void this.refreshAvatarCache(organizationId);
@@ -1318,6 +1421,7 @@ export class WorkspaceService implements OnModuleInit {
         typeof this.prisma.systemSetting.findUnique === 'function' &&
         typeof this.prisma.systemSetting.updateMany === 'function';
 
+      await this.offloadInlineFiles(orgId);
       if (!canCompareAndSwap) {
         this.pruneState();
         const payload = deepClone(this.captureState());
@@ -1330,10 +1434,13 @@ export class WorkspaceService implements OnModuleInit {
       } else {
         let written = false;
         for (let attempt = 0; attempt < 6 && !written; attempt += 1) {
-          const row = await this.prisma.systemSetting.findUnique({ where });
-          const rowUpdatedAt = row?.updatedAt instanceof Date ? row.updatedAt : null;
-          if (row && (!this.baseUpdatedAt || !rowUpdatedAt || rowUpdatedAt.getTime() !== this.baseUpdatedAt.getTime())) {
-            this.mergeRemoteSnapshot(row.value, rowUpdatedAt);
+          const head = await this.prisma.systemSetting.findUnique({ where, select: { updatedAt: true } });
+          const rowUpdatedAt = head?.updatedAt instanceof Date ? head.updatedAt : null;
+          const row = head ? { updatedAt: rowUpdatedAt } : null;
+          if (head && (!this.baseUpdatedAt || !rowUpdatedAt || rowUpdatedAt.getTime() !== this.baseUpdatedAt.getTime())) {
+            // Someone else saved since our last read: fetch their version and merge it in.
+            const full = await this.prisma.systemSetting.findUnique({ where });
+            if (full) this.mergeRemoteSnapshot(full.value, full.updatedAt instanceof Date ? full.updatedAt : rowUpdatedAt);
           }
           this.pruneState();
           const payload = deepClone(this.captureState());
@@ -1444,7 +1551,8 @@ export class WorkspaceService implements OnModuleInit {
       openBugs,
       totalHoursLogged,
       activeTimer,
-      myTasks,
+      myTasks: myTasks.slice(0, 20),
+      myTasksCount: myTasks.length,
       recentProjects: this.listProjects(actor).slice(0, 3),
     };
   }
@@ -2018,11 +2126,14 @@ export class WorkspaceService implements OnModuleInit {
 
   // ─── Documents ────────────────────────────────────────────────────────────
   listDocuments(actor?: AuthUser) {
-    if (this.isManagerOrAdmin(actor)) {
-      return this.documents;
-    }
-    return this.documents.filter(
-      (doc) => doc.visibility !== 'ADMIN_ONLY' && doc.visibility !== 'CONFIDENTIAL',
+    const visible = this.isManagerOrAdmin(actor)
+      ? this.documents
+      : this.documents.filter((doc) => doc.visibility !== 'ADMIN_ONLY' && doc.visibility !== 'CONFIDENTIAL');
+    // Files are downloaded on demand from their own URL, not shipped inside every list.
+    return visible.map((doc) =>
+      typeof doc.fileDataUrl === 'string' && (doc.fileDataUrl.startsWith('data:') || doc.fileDataUrl.startsWith('stored:'))
+        ? { ...doc, fileDataUrl: `/api/documents/${encodeURIComponent(doc.id)}/file` }
+        : doc,
     );
   }
 
@@ -3268,10 +3379,42 @@ export class WorkspaceService implements OnModuleInit {
     }
     return this.messages
       .filter((m) => m.channelId === channelId && !m.deleted)
-      .map((m) => ({
-        ...m,
-        senderAvatarUrl: this.avatarOf(m.senderId, m.senderAvatarUrl),
-      }));
+      .map((m) => {
+        const url = typeof m.attachmentUrl === 'string' ? m.attachmentUrl : '';
+        const asFile = url.startsWith('data:') || url.startsWith('stored:');
+        return {
+          ...m,
+          senderAvatarUrl: this.avatarOf(m.senderId, m.senderAvatarUrl),
+          ...(asFile
+            ? {
+                attachmentUrl: `/api/chat/messages/${encodeURIComponent(m.id)}/attachment`,
+                attachmentType: m.attachmentType ?? /^data:([^;,]+)/.exec(url)?.[1] ?? 'application/octet-stream',
+              }
+            : {}),
+        };
+      });
+  }
+
+  /** The decoded attachment of one chat message, for people who can read that channel. */
+  async getChatAttachment(actor: AuthUser, messageId: string): Promise<{ mime: string; name: string; data: Buffer }> {
+    const m = this.messages.find((x) => x.id === messageId && !x.deleted);
+    if (!m) throw new NotFoundException('Attachment not found.');
+    const ch = this.channels.find((c) => c.id === m.channelId);
+    if (ch && !this.canAccessChannel(actor, ch)) throw new ForbiddenException('You do not have permission to view this channel.');
+    const dataUrl = await this.readFileRef(m.attachmentUrl, actor.organizationId);
+    const file = dataUrl ? WorkspaceService.decodeDataUrl(dataUrl) : null;
+    if (!file) throw new NotFoundException('Attachment not found.');
+    return { mime: m.attachmentType || file.mime, name: m.attachmentName || 'attachment', data: file.data };
+  }
+
+  /** The uploaded file of a document the caller may see. */
+  async getDocumentFile(actor: AuthUser, documentId: string): Promise<{ mime: string; name: string; data: Buffer }> {
+    const doc = this.listDocuments(actor).find((d) => d.id === documentId);
+    if (!doc) throw new NotFoundException('Document not found.');
+    const dataUrl = await this.readFileRef(this.documents.find((d) => d.id === documentId)?.fileDataUrl, actor.organizationId);
+    const file = dataUrl ? WorkspaceService.decodeDataUrl(dataUrl) : null;
+    if (!file) throw new NotFoundException('This document has no uploaded file.');
+    return { mime: file.mime, name: doc.fileName || doc.title || 'document', data: file.data };
   }
 
   postChatMessage(actor: AuthUser, channelId: string, body: Record<string, unknown>) {
@@ -4302,8 +4445,11 @@ export class WorkspaceService implements OnModuleInit {
         this.bugs = drop(this.bugs, 'bug');
         this.documents = drop(this.documents, 'document');
       }
+      if (col.key === 'messages') this.deleteFileBlobs(targets.map((id) => `chat:${id}`));
+      if (col.key === 'documents') this.deleteFileBlobs(targets.map((id) => `doc:${id}`));
       if (col.key === 'channels') {
         const removed = this.messages.filter((m) => gone.has(m.channelId)).map((m) => m.id);
+        this.deleteFileBlobs(removed.map((id) => `chat:${id}`));
         if (removed.length) cascade.push(['message', removed]);
         this.messages = this.messages.filter((m) => !gone.has(m.channelId));
       }
@@ -6803,12 +6949,13 @@ export class WorkspaceService implements OnModuleInit {
 
   async listNotifications(actor: AuthUser, forceFresh = true) {
     await this.syncSnapshotFromSupabase(actor.organizationId, forceFresh);
-    return this.notifications
-      .filter((n) => this.isNotificationVisibleToActor(n, actor))
-      .map((n) => ({
-        ...n,
-        read: n.readByIds.includes(actor.id),
-      }));
+    const out: Array<(typeof this.notifications)[number] & { read: boolean }> = [];
+    for (const n of this.notifications) {
+      if (!this.isNotificationVisibleToActor(n, actor)) continue;
+      out.push({ ...n, read: n.readByIds.includes(actor.id) });
+      if (out.length >= WorkspaceService.NOTIFICATIONS_PAGE) break;
+    }
+    return out;
   }
 
   onNotificationEvent(

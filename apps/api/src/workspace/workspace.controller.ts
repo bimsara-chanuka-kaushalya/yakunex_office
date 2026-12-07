@@ -10,6 +10,7 @@ import {
   Put,
   Query,
   Req,
+  Res,
   Sse,
   UseGuards,
   UseInterceptors,
@@ -18,7 +19,7 @@ import {
 } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Observable } from 'rxjs';
 import { CurrentUser, Public, RequirePermissions } from '../common/decorators';
 import type { AuthUser } from '../common/types';
@@ -333,6 +334,38 @@ export class WorkspaceController {
   @RequirePermissions(PERMISSIONS.CHAT_USE)
   listChatMessages(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
     return this.workspace.listChatMessages(id, actor);
+  }
+
+  @Get('chat/messages/:id/attachment')
+  @RequirePermissions(PERMISSIONS.CHAT_USE)
+  async getChatAttachment(@CurrentUser() actor: AuthUser, @Param('id') id: string, @Res() res: Response) {
+    const file = await this.workspace.getChatAttachment(actor, id);
+    this.sendFile(res, file);
+  }
+
+  @Get('documents/:id/file')
+  @RequirePermissions(PERMISSIONS.PROJECTS_READ)
+  async getDocumentFile(@CurrentUser() actor: AuthUser, @Param('id') id: string, @Res() res: Response) {
+    // A document can get a new file version, so it is cached briefly only.
+    this.sendFile(res, await this.workspace.getDocumentFile(actor, id), 'private, max-age=300');
+  }
+
+  private sendFile(
+    res: Response,
+    file: { mime: string; name: string; data: Buffer },
+    cacheControl = 'private, max-age=31536000, immutable',
+  ) {
+    const safeName = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'attachment';
+    // Images and PDFs open in the browser; anything else downloads. SVG/HTML could carry script,
+    // so they are always downloaded and sandboxed.
+    const inline = /^(image\/(png|jpe?g|gif|webp|avif|bmp)|application\/pdf)$/i.test(file.mime);
+    res.setHeader('Content-Type', file.mime);
+    res.setHeader('Content-Length', String(file.data.length));
+    res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeName}"`);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+    // A message's attachment never changes, so the browser keeps it.
+    res.setHeader('Cache-Control', cacheControl);
+    res.end(file.data);
   }
 
   @Post('chat/channels/:id/messages')
