@@ -91,6 +91,8 @@ interface ChatMessage {
   linkedTaskId?: string | null;
   linkedMeetingCode?: string | null;
   attachmentUrl?: string | null;
+  /** MIME type when the attachment is served as a file URL instead of inline data. */
+  attachmentType?: string | null;
   attachmentName?: string | null;
   /** Client-only: optimistic message still being sent, or failed. */
   localState?: 'sending' | 'failed';
@@ -1222,7 +1224,7 @@ function MessageBubble({
   const [openDown, setOpenDown] = useState(false);
   const showName = !own && isGroupChat && !grouped;
   const reactions = Object.entries(m.reactions ?? {}).filter(([, users]) => Array.isArray(users) && users.length > 0);
-  const isImage = Boolean(m.attachmentUrl?.startsWith('data:image/'));
+  const isImage = Boolean(m.attachmentUrl?.startsWith('data:image/') || m.attachmentType?.startsWith('image/'));
   const autoBody = m.attachmentName && m.body === `Attachment: ${m.attachmentName}`;
 
   return (
