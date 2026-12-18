@@ -467,12 +467,27 @@ function VideoCanvas({
       if (el.srcObject) el.srcObject = null;
       return;
     }
-    if (boundTrackSigRef.current === trackSig && el.srcObject) {
-      return;
+    const ensurePlay = () => {
+      if (el.paused) {
+        el.play().catch(() => undefined);
+      }
+    };
+    if (boundTrackSigRef.current !== trackSig || !el.srcObject) {
+      boundTrackSigRef.current = trackSig;
+      el.srcObject = stream;
     }
-    boundTrackSigRef.current = trackSig;
-    el.srcObject = stream;
-    el.play().catch(() => undefined);
+    ensurePlay();
+    el.addEventListener('loadedmetadata', ensurePlay);
+    const tracks = stream.getVideoTracks();
+    for (const t of tracks) {
+      t.addEventListener('unmute', ensurePlay);
+    }
+    return () => {
+      el.removeEventListener('loadedmetadata', ensurePlay);
+      for (const t of tracks) {
+        t.removeEventListener('unmute', ensurePlay);
+      }
+    };
   }, [stream, trackSig]);
 
   return (
@@ -1196,16 +1211,17 @@ export function MeetingStudio({
 
   const sendSignal = useCallback(
     (toUserId: string, type: string, payload: unknown): Promise<boolean> => {
-      // Push instant lightweight collaboration events via LiveKit DataChannel (<50ms) too
-      if (
+      // Push instant lightweight collaboration events via LiveKit DataChannel (<50ms);
+      // when SFU DataChannel delivers them, skip redundant Supabase DB signal writes.
+      const isEphemeralRealtime =
         type === 'reaction' ||
         type === 'whiteboard-stroke' ||
         type === 'whiteboard-undo' ||
         type === 'whiteboard-clear' ||
         type === 'live-caption' ||
-        type === 'spotlight-updated'
-      ) {
-        publishRealtimeData(type, payload, toUserId);
+        type === 'spotlight-updated';
+      if (isEphemeralRealtime && publishRealtimeData(type, payload, toUserId)) {
+        return Promise.resolve(true);
       }
       return new Promise<boolean>((resolve) => {
         const box = signalOutboxRef.current;
@@ -1219,7 +1235,7 @@ export function MeetingStudio({
         } else if (!box.timer) {
           box.timer = setTimeout(() => {
             void flushSignalOutbox();
-          }, 28);
+          }, 45);
         }
       });
     },
@@ -1330,15 +1346,19 @@ export function MeetingStudio({
     }
   }, []);
 
+  const activeBreakoutRoomCode = useMemo(
+    () => (room.breakoutRooms ?? []).find((b) => b.id === activeBreakoutId && b.active)?.roomCode ?? '',
+    [activeBreakoutId, room.breakoutRooms],
+  );
+
   useEffect(() => {
     let active = true;
     let connectedRoom: Room | null = null;
 
     async function initSfu() {
       try {
-        const activeBr = (room.breakoutRooms ?? []).find((b) => b.id === activeBreakoutId && b.active);
-        const tokenSuffix = activeBr && !guestToken
-          ? `/sfu-token?roomOverride=${encodeURIComponent(activeBr.roomCode)}`
+        const tokenSuffix = activeBreakoutRoomCode && !guestToken
+          ? `/sfu-token?roomOverride=${encodeURIComponent(activeBreakoutRoomCode)}`
           : '/sfu-token';
         const res = await mGet<{
           enabled?: boolean;
@@ -1347,8 +1367,11 @@ export function MeetingStudio({
         }>(tokenSuffix);
         if (!active || !res?.enabled || !res.url || !res.token) return;
 
+        // adaptiveStream MUST be false because VideoCanvas binds el.srcObject directly
+        // rather than calling LiveKit's track.attach(el); with adaptiveStream: true,
+        // LiveKit pauses remote video tracks when attachedElements.length === 0.
         const lkRoom = new Room({
-          adaptiveStream: true,
+          adaptiveStream: false,
           dynacast: true,
           publishDefaults: {
             simulcast: true,
@@ -1544,7 +1567,7 @@ export function MeetingStudio({
       }
       sfuRoomRef.current = null;
     };
-  }, [activeBreakoutId, currentUser.id, guestToken, mGet, room.breakoutRooms, room.id, syncSfuLocalTracks]);
+  }, [activeBreakoutRoomCode, currentUser.id, guestToken, mGet, room.id, syncSfuLocalTracks]);
 
   // Sync localStreamRef state cleanly
   const commitLocalStream = useCallback((stream: MediaStream | null) => {
@@ -2310,7 +2333,7 @@ export function MeetingStudio({
         const slowLink =
           activeTierRef.current === '3g-ultra' || activeTierRef.current === 'low-signal';
         // With the push stream up, changes arrive the moment they happen; the timer is only a safety net.
-        await roomWakerRef.current.sleep(pushHealthyRef.current ? 8000 : slowLink ? 2400 : 1600);
+        await roomWakerRef.current.sleep(pushHealthyRef.current ? 15_000 : slowLink ? 6000 : 4500);
       }
     };
     void runRoomLoop();
@@ -2862,22 +2885,30 @@ export function MeetingStudio({
           hadError = true;
         }
         if (cancelled) break;
-        // Fast 250ms cadence while peers are connecting/renegotiating or screen sharing; 600ms steady-state
+        // In LiveKit SFU mode, media & DataChannel bypass HTTP signaling completely, so keep
+        // HTTP signal polling ultra-light (15s safety net). In P2P mode, poll fast only while
+        // peers are actively handshaking, then back off to save Supabase database load.
+        const sfuOn = sfuModeRef.current;
         const hasPendingPeers =
-          (participantsRef.current.length > 1 && pcsRef.current.size === 0) ||
-          Array.from(pcsRef.current.values()).some(
-            (pc) =>
-              pc.connectionState !== 'closed' &&
-              pc.iceConnectionState !== 'connected' &&
-              pc.iceConnectionState !== 'completed',
-          );
+          !sfuOn &&
+          ((participantsRef.current.length > 1 && pcsRef.current.size === 0) ||
+            Array.from(pcsRef.current.values()).some(
+              (pc) =>
+                pc.connectionState !== 'closed' &&
+                pc.iceConnectionState !== 'connected' &&
+                pc.iceConnectionState !== 'completed',
+            ));
         const cadenceMs = hadError
-          ? 1200
-          : hasPendingPeers || Boolean(screenStreamRef.current)
-            ? 250
-            : pushHealthyRef.current
-              ? 5000
-              : 600;
+          ? 2500
+          : sfuOn
+            ? pushHealthyRef.current
+              ? 15_000
+              : 6000
+            : hasPendingPeers
+              ? 800
+              : pushHealthyRef.current
+                ? 10_000
+                : 2500;
         await signalWakerRef.current.sleep(cadenceMs);
       }
     };

@@ -548,8 +548,8 @@ const BUG_STATUSES = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'FIXED', 'TESTING', 'VER
 const BUG_SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL', 'BLOCKER'] as const;
 const PROJECT_STATUSES = Object.values(ProjectStatus) as string[];
 /** In-meeting chat lives inside the shared snapshot, so keep it bounded. */
-const MAX_MEETING_CHAT_MESSAGES = 500;
-const MAX_MEETING_ATTACHMENT_CHARS = 2_000_000;
+const MAX_MEETING_CHAT_MESSAGES = 150;
+const MAX_MEETING_ATTACHMENT_CHARS = 1_500_000;
 const MEETING_STATUSES = ['LIVE', 'SCHEDULED', 'COMPLETED', 'CANCELLED'] as const;
 const APPROVAL_DECISIONS = ['APPROVED', 'REJECTED', 'RETURNED'] as const;
 const FINANCE_TYPES = ['INCOME', 'EXPENSE', 'INVOICE', 'PAYROLL'] as const;
@@ -636,6 +636,7 @@ export class WorkspaceService implements OnModuleInit {
   private avatarCache = new Map<string, string>();
   private lastAvatarRefreshAt = 0;
   private lastSignalPruneAt = new Map<string, number>();
+  private lastSignalDbPollAt = new Map<string, number>();
   private meetingMutationChain: Promise<unknown> = Promise.resolve();
   private meetingSignals = new Map<string, { seq: number; items: MeetingSignalItem[] }>();
 
@@ -1136,10 +1137,10 @@ export class WorkspaceService implements OnModuleInit {
     'settings',
   ] as const;
 
-  private static readonly MAX_MESSAGES_PER_CHANNEL = 2000;
-  private static readonly MAX_NOTIFICATIONS = 1000;
+  private static readonly MAX_MESSAGES_PER_CHANNEL = 300;
+  private static readonly MAX_NOTIFICATIONS = 150;
   /** Most recent notifications sent to a client (list + unread badges). */
-  private static readonly NOTIFICATIONS_PAGE = 150;
+  private static readonly NOTIFICATIONS_PAGE = 80;
 
   private captureState(): Record<string, unknown> {
     const self = this as unknown as Record<string, unknown>;
@@ -1310,6 +1311,35 @@ export class WorkspaceService implements OnModuleInit {
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
         .slice(0, WorkspaceService.MAX_NOTIFICATIONS);
     }
+    // Keep workspace_state compact for Supabase free-tier limits:
+    // 1) Retain all LIVE/SCHEDULED meetings and at most the 60 most recent ended meetings,
+    //    stripping heavy inline base64 chat attachments from ended meetings.
+    const activeMeetings = this.meetings.filter((m) => m.status === 'LIVE' || m.status === 'SCHEDULED');
+    const endedMeetings = this.meetings
+      .filter((m) => m.status !== 'LIVE' && m.status !== 'SCHEDULED')
+      .sort((a, b) => String(b.startsAt).localeCompare(String(a.startsAt)))
+      .slice(0, 60)
+      .map((m) => {
+        const msgs = (m.chatMessages ?? []).slice(-50).map((cm) =>
+          typeof cm.attachmentUrl === 'string' && cm.attachmentUrl.startsWith('data:')
+            ? { ...cm, attachmentUrl: null }
+            : cm,
+        );
+        return { ...m, chatMessages: msgs };
+      });
+    this.meetings = [...activeMeetings, ...endedMeetings];
+
+    // 2) Bound GPS location trails on attendance records so JSON snapshot never bloats.
+    const trailCutoffDate = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+    for (const rec of this.attendance) {
+      if (Array.isArray(rec.locationTrail) && rec.locationTrail.length > 0) {
+        if (rec.workDate < trailCutoffDate) {
+          rec.locationTrail = [];
+        } else if (rec.locationTrail.length > 20) {
+          rec.locationTrail = rec.locationTrail.slice(-20);
+        }
+      }
+    }
   }
 
   /** Merges a stored snapshot into memory without discarding this instance's unsaved changes. */
@@ -1345,7 +1375,9 @@ export class WorkspaceService implements OnModuleInit {
   }
 
   private async refreshAvatarCache(organizationId?: string, force = false): Promise<void> {
-    if (!force && Date.now() - this.lastAvatarRefreshAt < 60_000) return;
+    // Avatars are base64 images and change rarely (own uploads update avatarCache directly).
+    // Refresh at most once every 15 minutes to avoid burning Supabase egress.
+    if (!force && Date.now() - this.lastAvatarRefreshAt < 900_000) return;
     this.lastAvatarRefreshAt = Date.now();
     try {
       const orgId = await this.resolveOrgId(organizationId);
@@ -1367,28 +1399,32 @@ export class WorkspaceService implements OnModuleInit {
   }
 
   private async syncSnapshotFromSupabase(organizationId?: string, force = false): Promise<void> {
-    if (!force && Date.now() - this.lastSnapshotSyncAt < 2000) return;
+    if (!force && Date.now() - this.lastSnapshotSyncAt < 15_000) return;
     try {
       const done = await this.loadRemoteSnapshot(organizationId);
       if (done) this.lastSnapshotSyncAt = Date.now();
-      // Profile pictures change rarely and can be large: even a forced sync refreshes them at most
-      // every 15 s (an own upload updates the cache directly).
-      if (force && Date.now() - this.lastAvatarRefreshAt > 15_000) {
-        await this.refreshAvatarCache(organizationId, true);
-      } else {
-        void this.refreshAvatarCache(organizationId);
-      }
+      // Profile pictures change rarely and are large: respect the 15-minute cache TTL.
+      void this.refreshAvatarCache(organizationId);
     } catch {
       // Non-fatal fallback
     }
   }
 
   private persistState(organizationId?: string): void {
+    // Ring the meeting doorbell immediately so open calls refresh with zero delay.
+    this.meetingBus.emit('room');
     if (!this.prisma.systemSetting?.upsert) {
-      this.meetingBus.emit('room');
       return;
     }
-    void this.persistStateNow(organizationId);
+    // Coalesce rapid bursts (GPS pings, read receipts, media toggles) into a single Supabase write.
+    if (this.persistTimer) return;
+    this.persistTimer = setTimeout(() => {
+      this.persistTimer = null;
+      void this.persistStateNow(organizationId);
+    }, 2000);
+    if (typeof this.persistTimer.unref === 'function') {
+      this.persistTimer.unref();
+    }
   }
 
   /**
@@ -3650,7 +3686,7 @@ export class WorkspaceService implements OnModuleInit {
   }
 
   private async syncMeetingsFromDb(organizationId?: string, force = false): Promise<void> {
-    if (!force && Date.now() - this.lastMeetingsSyncAt < 1200) {
+    if (!force && Date.now() - this.lastMeetingsSyncAt < 8000) {
       return;
     }
     try {
@@ -5981,7 +6017,9 @@ export class WorkspaceService implements OnModuleInit {
 
     try {
       const orgId = await this.resolveOrgId(actor.organizationId);
-      if (orgId && this.prisma.systemSetting?.findMany) {
+      const lastDbPoll = this.lastSignalDbPollAt.get(id) ?? 0;
+      if (orgId && this.prisma.systemSetting?.findMany && now - lastDbPoll >= 1200) {
+        this.lastSignalDbPollAt.set(id, now);
         const prefix = `msig:${id}:`;
         const keyFilter: Prisma.StringFilter =
           floor > 0
@@ -5990,15 +6028,15 @@ export class WorkspaceService implements OnModuleInit {
         const rows = await this.prisma.systemSetting.findMany({
           where: { organizationId: orgId, key: keyFilter },
           orderBy: { key: 'asc' },
-          take: 3000,
+          take: 150,
         });
         dbItems = rows
           .map((r) => r.value as unknown as MeetingSignalItem | null)
           .filter((v): v is MeetingSignalItem => Boolean(v && typeof v.createdAt === 'number'));
 
-        // Prune expired signal rows (>90s) in background at most once every 15s per room
+        // Prune expired signal rows (>90s) in background at most once every 60s per room
         const lastPruned = this.lastSignalPruneAt.get(id) ?? 0;
-        if (now - lastPruned > 15_000) {
+        if (now - lastPruned > 60_000) {
           this.lastSignalPruneAt.set(id, now);
           const cutoffKey = `${prefix}${String(now - 90_000).padStart(14, '0')}`;
           void this.prisma.systemSetting
@@ -6947,7 +6985,7 @@ export class WorkspaceService implements OnModuleInit {
     return true;
   }
 
-  async listNotifications(actor: AuthUser, forceFresh = true) {
+  async listNotifications(actor: AuthUser, forceFresh = false) {
     await this.syncSnapshotFromSupabase(actor.organizationId, forceFresh);
     const out: Array<(typeof this.notifications)[number] & { read: boolean }> = [];
     for (const n of this.notifications) {

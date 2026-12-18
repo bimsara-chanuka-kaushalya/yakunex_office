@@ -7,6 +7,19 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v1.5.2] - 2026-12-18
+### Fixed (Meeting Video Stuck on "Connecting")
+- **LiveKit SFU Disconnect-Reconnect Loop (`meeting-studio.tsx`)**: Replaced the unstable `room.breakoutRooms` array reference in `initSfu`'s `useEffect` dependency array with a stable primitive `activeBreakoutRoomCode` string so room polls no longer disconnect and reconnect LiveKit every 2 seconds.
+- **LiveKit `adaptiveStream` Paused Video Fix (`meeting-studio.tsx`)**: Disabled `adaptiveStream` on the LiveKit `Room` because `VideoCanvas` binds `el.srcObject` directly (rather than calling `track.attach(el)`), preventing LiveKit from pausing remote video streams at `0x0`, and added `loadedmetadata` + track `unmute` autoplay hooks in `VideoCanvas`.
+
+### Performance (Massive Supabase Free-Tier Load & Egress Reduction)
+- **Eliminated 1.2s Notification SSE DB Hammer (`workspace.controller.ts`)**: Reduced `streamNotifications` cross-instance fallback poll from `1.2s` with `force=true` to `30s` with `force=false` (in-process push remains instant via `onNotificationEvent`).
+- **Eliminated 15s Full-Avatar Egress Drain (`workspace.service.ts`)**: Extended `refreshAvatarCache` TTL from `15s–60s` to `15 minutes` (own uploads update cache immediately) and stopped forcing avatar table scans during snapshot syncs.
+- **Eliminated 250ms Meeting Signal Storm (`meeting-studio.tsx`, `workspace.service.ts`)**: Stopped treating SFU mode (`pcsRef.size === 0`) as `hasPendingPeers`, routed ephemeral SFU DataChannel events (reactions, whiteboard, captions) without redundant Supabase writes, raised SFU signal poll cadence from `250ms` to `15s` (`6s` fallback), throttled `pollMeetingSignals` DB reads to `1.2s` with `take: 150`, and debounced background `persistState` writes by `2s`.
+- **Compacted `workspace_state` Snapshot & Background Polls (`workspace.service.ts`, `use-live-sync.ts`, `attendance-assistant.tsx`)**: Capped chat history (`300`/channel), notifications (`150`), ended meeting retention (`60` with inline base64 chat attachments stripped), and GPS `locationTrail` (`20` points, 3-day retention); increased `syncSnapshotFromSupabase` cooldown (`15s`), `syncMeetingsFromDb` (`8s`), `useLiveSync` fallback (`45s`), and GPS ping cadence (`60s` / `120s` heartbeat).
+
+---
+
 ## [v1.5.1] - 2026-11-26
 ### UI & UX (Yakunex Spatial 3D Liquid Glass Identity)
 - **Apple 3D Liquid Glass Optical Design System (`globals.css`)**: Introduced Yakunex's signature visionOS / iOS 26 multi-layer specular glass primitives (`liquid-spatial-canvas`, `liquid-glass`, `liquid-glass-popover`, `liquid-glass-dock`, `liquid-orb`, `liquid-orb-gold`, `liquid-orb-ruby`, `liquid-video-pod`, `liquid-surface-adaptive`, `liquid-chat-canvas`, `liquid-bubble-own`, `liquid-bubble-peer`) with optical top-rim refraction, frosted backdrop blur/saturation, inner depth bevels, and tactile spring micro-interactions.

@@ -1020,18 +1020,19 @@ export class WorkspaceController {
         });
       });
 
-      // Cross-instance serverless fast sync every 1.2s + heartbeat
+      // Cross-instance serverless safety sync every 30s (in-process push is instant via onNotificationEvent).
+      // Never pass force=true here so open tabs do not hammer Supabase or re-download avatars.
       const pollTimer = setInterval(() => {
         if (closed) return;
         void this.workspace
-          .listNotifications(actor, true)
+          .listNotifications(actor, false)
           .then((list) => emitNew(list, false))
           .catch(() => undefined);
-      }, 1200);
+      }, 30_000);
 
       const pingTimer = setInterval(() => {
         if (!closed) subscriber.next({ data: { kind: 'ping', ts: Date.now() } });
-      }, 15_000);
+      }, 25_000);
 
       return () => {
         closed = true;

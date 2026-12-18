@@ -52,8 +52,8 @@ type Popup =
   | { kind: 'unauthorized'; distance: number | null }
   | { kind: 'location-off' };
 
-const SEND_EVERY_MS = 20_000;
-const HEARTBEAT_MS = 60_000;
+const SEND_EVERY_MS = 60_000;
+const HEARTBEAT_MS = 120_000;
 
 function colomboNow() {
   const local = new Date(Date.now() + 330 * 60_000).toISOString();

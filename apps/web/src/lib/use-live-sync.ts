@@ -29,8 +29,8 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let lastFlushAt = 0;
 let hiddenAt = 0;
 
-const COALESCE_MS = 250;
-const FALLBACK_POLL_MS = 15_000;
+const COALESCE_MS = 400;
+const FALLBACK_POLL_MS = 45_000;
 
 /**
  * True while a live-sync refresh is starting a view's load function. Load functions use it to skip
@@ -99,7 +99,7 @@ function connectSse() {
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null;
         connectSse();
-      }, 4000);
+      }, 10_000);
     }
   };
 }
