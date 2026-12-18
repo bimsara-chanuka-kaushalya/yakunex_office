@@ -4,13 +4,17 @@ import { cn } from '@/lib/cn';
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold-outline';
 type Size = 'sm' | 'md' | 'lg' | 'icon';
 
-/** Apple-style capsule buttons: one shape, filled / tinted / plain variants. */
+/** Executive Neo-Luxury Studio buttons: burnished warm amber-gold primary & frosted glass secondary. */
 const variants: Record<Variant, string> = {
-  primary: 'bg-gold text-gold-ink font-semibold shadow-xs hover:brightness-[1.06]',
-  secondary: 'bg-ink/[0.06] text-ink hover:bg-ink/[0.1] dark:bg-white/[0.1] dark:hover:bg-white/[0.15]',
+  primary:
+    'bg-gradient-to-b from-[#F5C663] via-[#E5A736] to-[#C8881A] text-[#14110A] font-semibold shadow-[0_8px_20px_-6px_rgba(229,167,54,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] hover:brightness-[1.06]',
+  secondary:
+    'border border-line/80 bg-surface/80 text-ink shadow-2xs hover:border-gold/40 hover:bg-surface dark:border-white/10 dark:bg-white/[0.06] dark:hover:bg-white/[0.11]',
   ghost: 'text-gold-strong hover:bg-gold/10 dark:text-gold',
-  danger: 'bg-danger text-white font-semibold shadow-xs hover:brightness-110',
-  'gold-outline': 'bg-gold/15 text-gold-strong font-semibold hover:bg-gold/25 dark:text-gold',
+  danger:
+    'bg-gradient-to-b from-[#F45B69] to-[#D62839] text-white font-semibold shadow-[0_6px_18px_-6px_rgba(214,40,57,0.55)] hover:brightness-110',
+  'gold-outline':
+    'border border-gold/35 bg-gold/12 text-gold-strong font-semibold hover:bg-gold/22 dark:text-gold',
 };
 
 const sizes: Record<Size, string> = {

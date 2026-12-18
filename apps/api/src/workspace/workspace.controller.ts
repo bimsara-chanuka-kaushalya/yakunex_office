@@ -1263,5 +1263,18 @@ export class WorkspaceController {
   getPublicClientPortal(@Param('token') token: string) {
     return this.workspace.getPublicClientPortal(token);
   }
+
+  // ─── System Health & Supabase Live Usage Guard (Super Admin) ──────────────
+  @Get('admin/supabase-health')
+  @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)
+  getSupabaseHealth(@CurrentUser() actor: AuthUser) {
+    return this.workspace.getSupabaseHealth(actor);
+  }
+
+  @Post('admin/supabase-cleanup')
+  @RequirePermissions(PERMISSIONS.SETTINGS_MANAGE)
+  runSupabaseCleanup(@CurrentUser() actor: AuthUser) {
+    return this.workspace.runSupabaseCleanup(actor);
+  }
 }
 

@@ -10,7 +10,11 @@ import { ForcePasswordChange } from './force-password-change';
 import { MeetingAlertListener } from './meeting-alert-listener';
 import { CommandPalette } from './command-palette';
 import { AttendanceAssistant } from './attendance-assistant';
+import { StudioQuickDock } from './studio-quick-dock';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/cn';
+
+const SIDEBAR_STORAGE_KEY = 'yh-studio-sidebar-collapsed';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -19,6 +23,42 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activePreviewLabel = ROLE_PREVIEW_OPTIONS.find((o) => o.key === previewRole)?.label;
   const { t } = useLang();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1') {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      /* ignore */
+    }
+    const onToggle = () => {
+      setSidebarCollapsed((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    };
+    window.addEventListener('yakunex:toggle-sidebar', onToggle);
+    return () => window.removeEventListener('yakunex:toggle-sidebar', onToggle);
+  }, []);
+
+  const toggleCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (status === 'anonymous') {
@@ -28,15 +68,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (status !== 'authenticated' || !user) {
     return (
-      <div className="flex min-h-dvh" aria-busy="true" aria-label={t('loading')}>
-        <div className="hidden w-64 bg-sidebar md:block" />
+      <div className="studio-canvas flex min-h-dvh" aria-busy="true" aria-label={t('loading')}>
+        <div className="hidden w-[260px] border-r border-sidebar-line/70 bg-sidebar/80 md:block" />
         <div className="flex-1 space-y-4 p-8">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-4 w-72" />
+          <Skeleton className="h-9 w-56 rounded-2xl" />
+          <Skeleton className="h-4 w-80 rounded-xl" />
           <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
+            <Skeleton className="h-32 rounded-[22px]" />
+            <Skeleton className="h-32 rounded-[22px]" />
+            <Skeleton className="h-32 rounded-[22px]" />
           </div>
         </div>
       </div>
@@ -44,14 +84,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh md:flex">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 md:block">
-        <Sidebar />
+    <div className="studio-canvas min-h-dvh md:flex">
+      {/* Collapsible Frosted Glass Sidebar */}
+      <aside
+        className={cn(
+          'sticky top-0 hidden h-dvh shrink-0 transition-[width] duration-300 ease-spring md:block',
+          sidebarCollapsed ? 'w-[78px]' : 'w-[260px]',
+        )}
+      >
+        <Sidebar collapsed={sidebarCollapsed} onToggleCollapse={toggleCollapse} />
       </aside>
 
+      {/* Mobile Frosted Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-[4px] animate-fade-in" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-[6px] animate-fade-in"
+            onClick={() => setDrawerOpen(false)}
+            aria-hidden="true"
+          />
           <aside className="relative h-full w-72 max-w-[85vw] shadow-pop animate-slide-in-left">
             <Sidebar onNavigate={() => setDrawerOpen(false)} />
           </aside>
@@ -81,11 +132,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <main id="main" className="flex-1 px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <main id="main" className="flex-1 px-3.5 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-24 lg:px-8 lg:pt-7">
           <div className="mx-auto w-full max-w-7xl animate-fade-in">{children}</div>
         </main>
       </div>
 
+      <StudioQuickDock onOpenMobileMenu={() => setDrawerOpen(true)} />
       <MeetingAlertListener />
       <CommandPalette />
       <AttendanceAssistant />

@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 /*
- * Yakunex Hub design tokens, Apple Human Interface style.
- * Surfaces follow Apple's grouped system backgrounds, labels and separators;
- * status colours are Apple system colours; the brand gold is the app tint.
- * Values are RGB triplets so Tailwind opacity modifiers keep working.
+ * Yakunex Hub v0.2.0.0 — Executive Neo-Luxury Studio Design System.
+ * Deep Obsidian Graphite + Warm Architectural Alabaster + Burnished Amber Gold
+ * + Multi-layer Frosted Glass Docks and Bento Surfaces.
+ * Values are RGB triplets so Tailwind opacity modifiers keep working everywhere.
  */
 :root {
   --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI Variable Text', system-ui, sans-serif;
@@ -14,55 +14,57 @@
   --font-sinhala: 'Noto Sans Sinhala', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', SFMono-Regular, Menlo, monospace;
 
-  /* Tint (brand gold, tuned for contrast on white) */
-  --gold: 201 150 30;          /* #C9961E */
-  --gold-strong: 168 122 14;   /* pressed / text on light */
-  --gold-ink: 29 29 31;        /* label on a gold fill */
+  /* Burnished Warm Amber-Gold Tint */
+  --gold: 199 138 27;          /* #C78A1B */
+  --gold-strong: 158 106 12;   /* #9E6A0C */
+  --gold-ink: 20 17 10;        /* #14110A */
 
-  /* Grouped backgrounds */
-  --background: 242 242 247;   /* systemGroupedBackground #F2F2F7 */
-  --surface: 255 255 255;      /* secondarySystemGroupedBackground */
-  --surface-raised: 249 249 251;
+  /* Warm Architectural Alabaster surfaces */
+  --background: 244 242 236;   /* #F4F2EC */
+  --surface: 255 255 255;      /* #FFFFFF */
+  --surface-raised: 239 236 228;
 
-  /* Sidebar material (light) */
-  --sidebar: 246 246 249;
-  --sidebar-line: 226 226 232;
+  /* Frosted Studio Sidebar (light) */
+  --sidebar: 249 247 242;
+  --sidebar-line: 226 221 210;
 
-  /* Labels and separators */
-  --text: 29 29 31;            /* label #1D1D1F */
-  --text-muted: 110 110 115;   /* secondaryLabel #6E6E73 */
-  --border: 229 229 234;       /* separator (systemGray5) */
+  /* Architectural Ink & Hairlines */
+  --text: 20 22 29;            /* #14161D */
+  --text-muted: 102 106 119;   /* #666A77 */
+  --border: 226 222 213;       /* #E2DED5 */
 
-  /* System colours */
-  --success: 36 138 61;        /* systemGreen, accessible on white */
-  --warning: 199 110 0;        /* systemOrange, accessible on white */
-  --danger: 215 0 21;          /* systemRed, accessible on white */
-  --info: 0 113 227;           /* systemBlue (apple.com link blue) */
+  /* Refined Status Palette */
+  --success: 22 146 78;
+  --warning: 204 114 14;
+  --danger: 214 40 57;
+  --info: 37 99 235;
 
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: light;
 }
 
 .dark {
-  --gold: 255 204 64;          /* systemYellow-leaning gold for dark */
-  --gold-strong: 255 214 102;
-  --gold-ink: 28 28 30;
+  /* Luminous Warm Amber-Gold for Deep Graphite */
+  --gold: 232 173 64;          /* #E8AD40 */
+  --gold-strong: 246 203 110;  /* #F6CB6E */
+  --gold-ink: 18 14 8;
 
-  --background: 0 0 0;         /* systemGroupedBackground (dark) */
-  --surface: 28 28 30;         /* #1C1C1E */
-  --surface-raised: 44 44 46;  /* #2C2C2E */
+  /* Executive Deep Graphite Palette */
+  --background: 9 11 16;       /* #090B10 */
+  --surface: 18 21 30;         /* #12151E */
+  --surface-raised: 26 31 44;  /* #1A1F2C */
 
-  --sidebar: 22 22 24;
-  --sidebar-line: 44 44 46;
+  --sidebar: 13 16 23;         /* #0D1017 */
+  --sidebar-line: 34 40 54;    /* #222836 */
 
-  --text: 245 245 247;         /* #F5F5F7 */
-  --text-muted: 152 152 157;   /* #98989D */
-  --border: 56 56 58;          /* #38383A */
+  --text: 244 245 248;         /* #F4F5F8 */
+  --text-muted: 146 154 171;   /* #929AAB */
+  --border: 36 42 56;          /* #242A38 */
 
-  --success: 48 209 88;
-  --warning: 255 159 10;
-  --danger: 255 69 58;
-  --info: 10 132 255;
+  --success: 52 211 153;
+  --warning: 245 158 11;
+  --danger: 248 113 113;
+  --info: 56 189 248;
   color-scheme: dark;
 }
 
@@ -149,6 +151,67 @@
 
   .glass-card {
     @apply material border border-line/70 shadow-card;
+  }
+
+  /* ─── Yakunex v0.2.0.0 Executive Neo-Luxury Studio Surfaces ─── */
+  .studio-canvas {
+    background-color: rgb(var(--background));
+    background-image:
+      radial-gradient(ellipse 65% 42% at 18% 0%, rgb(var(--gold) / 0.11) 0%, transparent 64%),
+      radial-gradient(ellipse 50% 38% at 88% 8%, rgba(99, 102, 241, 0.06) 0%, transparent 62%);
+    background-attachment: fixed;
+  }
+
+  .dark .studio-canvas {
+    background-color: #090b10;
+    background-image:
+      radial-gradient(ellipse 68% 46% at 16% 0%, rgba(232, 173, 64, 0.12) 0%, transparent 62%),
+      radial-gradient(ellipse 52% 40% at 88% 12%, rgba(56, 189, 248, 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 45% at 50% 100%, rgba(232, 173, 64, 0.06) 0%, transparent 66%);
+  }
+
+  .studio-sidebar {
+    background: linear-gradient(180deg, rgb(var(--sidebar) / 0.88) 0%, rgb(var(--sidebar) / 0.96) 100%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border-right: 1px solid rgb(var(--sidebar-line) / 0.85);
+    box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.04);
+  }
+
+  .studio-bento {
+    position: relative;
+    background: linear-gradient(180deg, rgb(var(--surface) / 0.96) 0%, rgb(var(--surface) / 0.9) 100%);
+    border: 1px solid rgb(var(--border) / 0.78);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 12px 28px -18px rgb(0 0 0 / 0.14),
+      inset 0 1px 0 rgb(255 255 255 / 0.55);
+  }
+
+  .dark .studio-bento {
+    background: linear-gradient(165deg, rgba(24, 29, 41, 0.88) 0%, rgba(15, 18, 27, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 14px 34px -18px rgba(0, 0, 0, 0.78),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+
+  .studio-dock {
+    background: linear-gradient(180deg, rgb(var(--surface) / 0.86) 0%, rgb(var(--surface-raised) / 0.92) 100%);
+    -webkit-backdrop-filter: blur(28px) saturate(200%);
+    backdrop-filter: blur(28px) saturate(200%);
+    border: 1px solid rgb(var(--border) / 0.9);
+    box-shadow:
+      0 18px 42px -12px rgb(0 0 0 / 0.22),
+      inset 0 1px 0 rgb(255 255 255 / 0.65);
+  }
+
+  .dark .studio-dock {
+    background: linear-gradient(180deg, rgba(26, 31, 44, 0.82) 0%, rgba(13, 16, 24, 0.9) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 22px 48px -12px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 
   /* ─── Yakunex Spatial 3D Liquid Glass System (visionOS / iOS 26 inspired) ─── */

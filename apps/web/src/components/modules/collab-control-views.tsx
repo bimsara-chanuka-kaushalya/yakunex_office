@@ -44,6 +44,7 @@ import { api, del, liveGet, patch, post, put } from '@/lib/api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataManager, InternSidebarAccess } from '@/components/modules/admin/super-admin-tools';
 import { AttendanceRulesSettings } from '@/components/modules/admin/attendance-rules-settings';
+import { SupabaseHealthGuard } from '@/components/modules/admin/supabase-health-guard';
 import { isSilentRefresh, useLiveSync } from '@/lib/use-live-sync';
 import { exportBrandedPdf } from '@/lib/pdf-export';
 import { ROLE_LABELS, type Role } from '@/lib/permissions';
@@ -2003,6 +2004,7 @@ export function SettingsView() {
       {isSuperAdminReal && (
         <>
           <InternSidebarAccess internPermissions={data?.roleMatrix?.INTERN ?? []} />
+          <SupabaseHealthGuard />
           <DataManager />
         </>
       )}

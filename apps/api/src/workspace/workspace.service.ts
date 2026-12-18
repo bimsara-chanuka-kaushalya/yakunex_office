@@ -8435,5 +8435,119 @@ export class WorkspaceService implements OnModuleInit {
       updatedAt: new Date().toISOString(),
     };
   }
-}
 
+  // ─── System Health & Supabase Live Usage Guard (Super Admin) ──────────────
+  async getSupabaseHealth(actor: AuthUser) {
+    if (actor.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenException('Only Super Admin can inspect Supabase storage telemetry.');
+    }
+    const orgId = await this.resolveOrgId(actor.organizationId);
+    const snap = this.captureState();
+    const breakdownKb: Record<string, number> = {};
+    let totalBytes = 0;
+    for (const [k, v] of Object.entries(snap)) {
+      const bytes = Buffer.byteLength(JSON.stringify(v ?? null), 'utf8');
+      totalBytes += bytes;
+      breakdownKb[k] = Math.round((bytes / 1024) * 10) / 10;
+    }
+    const snapshotKb = Math.round((totalBytes / 1024) * 10) / 10;
+
+    let staleSignalRows = 0;
+    let blobRows = 0;
+    let auditLogRows = 0;
+    if (orgId) {
+      const [msigCount, blobCount, auditCount] = await Promise.all([
+        this.prisma.systemSetting
+          ?.count?.({ where: { organizationId: orgId, key: { startsWith: 'msig:' } } })
+          .catch(() => 0) ?? Promise.resolve(0),
+        this.prisma.systemSetting
+          ?.count?.({ where: { organizationId: orgId, key: { startsWith: 'blob:' } } })
+          .catch(() => 0) ?? Promise.resolve(0),
+        this.prisma.auditLog
+          ?.count?.({ where: { organizationId: orgId } })
+          .catch(() => 0) ?? Promise.resolve(0),
+      ]);
+      staleSignalRows = Number(msigCount ?? 0);
+      blobRows = Number(blobCount ?? 0);
+      auditLogRows = Number(auditCount ?? 0);
+    }
+
+    const status: 'HEALTHY' | 'WATCH' | 'ACTION_NEEDED' =
+      snapshotKb > 1200 || staleSignalRows > 100
+        ? 'ACTION_NEEDED'
+        : snapshotKb > 600 || staleSignalRows > 25
+          ? 'WATCH'
+          : 'HEALTHY';
+
+    const recommendations: string[] = [];
+    if (staleSignalRows > 0) {
+      recommendations.push(`${staleSignalRows} temporary meeting signal row(s) can be purged with 1-Click Optimize.`);
+    }
+    if (snapshotKb > 600) {
+      recommendations.push('Workspace JSON snapshot is above 600 KB — running 1-Click Optimize compacts ended meetings and trails.');
+    }
+    if (recommendations.length === 0) {
+      recommendations.push('All Supabase Free-Tier guards active: 15m avatar cache, 8s write coalescing, and bounded snapshot pruning.');
+    }
+
+    return {
+      status,
+      snapshotKb,
+      breakdownKb,
+      staleSignalRows,
+      blobRows,
+      auditLogRows,
+      totalMeetings: this.meetings.length,
+      totalMessages: this.messages.length,
+      totalNotifications: this.notifications.length,
+      recommendations,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  async runSupabaseCleanup(actor: AuthUser) {
+    if (actor.role !== Role.SUPER_ADMIN) {
+      throw new ForbiddenException('Only Super Admin can run Supabase cleanup.');
+    }
+    const orgId = await this.resolveOrgId(actor.organizationId);
+    const beforeBytes = Buffer.byteLength(JSON.stringify(this.captureState()), 'utf8');
+
+    let deletedSignals = 0;
+    let deletedOldAuditLogs = 0;
+    if (orgId) {
+      const sigRes = await this.prisma.systemSetting
+        ?.deleteMany?.({
+          where: {
+            organizationId: orgId,
+            key: { startsWith: 'msig:' },
+            updatedAt: { lt: new Date(Date.now() - 120_000) },
+          },
+        })
+        .catch(() => ({ count: 0 }));
+      deletedSignals = Number(sigRes?.count ?? 0);
+
+      const cutoff90d = new Date(Date.now() - 90 * 86_400_000);
+      const auditRes = await this.prisma.auditLog
+        ?.deleteMany?.({
+          where: { organizationId: orgId, createdAt: { lt: cutoff90d } },
+        })
+        .catch(() => ({ count: 0 }));
+      deletedOldAuditLogs = Number(auditRes?.count ?? 0);
+    }
+
+    this.pruneState();
+    await this.persistStateNow(actor.organizationId);
+    const afterBytes = Buffer.byteLength(JSON.stringify(this.captureState()), 'utf8');
+    const beforeKb = Math.round((beforeBytes / 1024) * 10) / 10;
+    const afterKb = Math.round((afterBytes / 1024) * 10) / 10;
+
+    return {
+      ok: true,
+      deletedSignals,
+      deletedOldAuditLogs,
+      beforeKb,
+      afterKb,
+      savedKb: Math.max(0, Math.round((beforeKb - afterKb) * 10) / 10),
+    };
+  }
+}

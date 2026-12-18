@@ -7,6 +7,16 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v0.2.0.0] - 2026-12-18
+### Major System Redesign — Executive Neo-Luxury Studio
+- **Executive Neo-Luxury Studio Design Language (`globals.css`, `card.tsx`, `button.tsx`)**: Replaced the legacy flat UI across all 15+ modules with Deep Obsidian Graphite (`#090B10` / `#12151E`), Warm Architectural Alabaster (`#F4F2EC`), Burnished Warm Amber-Gold (`#E8AD40` / `#F6CB6E`) accents, specular Bento surfaces, and frosted multi-layer glass docks.
+- **Collapsible Frosted Glass Sidebar & Floating Studio Quick-Action Dock (`app-shell.tsx`, `sidebar.tsx`, `topbar.tsx`, `studio-quick-dock.tsx`)**: Replaced the fixed sidebar with a spring-animated collapsible icon-rail / studio navigation sidebar (persisted across sessions), centered desktop Floating Quick-Action Pill Bar (`Command ⌘K`, `Studio`, `Tasks`, `Chat`, `Time`, `Instant Meet`), and a Mobile-First Frosted Glass Bottom Navigation Dock.
+- **Bento Command Dashboard & Focus Studio Timer (`dashboard/page.tsx`, `focus-studio-widget.tsx`)**: Upgraded both Admin and Employee dashboards with an Executive Bento Command Hero and built-in `25m Focus` / `50m Deep` / `5m Break` Pomodoro Studio Timer.
+- **Smart Global Command Center (`command-palette.tsx`)**: Upgraded `Ctrl+K` into a categorized Neo-Luxury Command Center with inline **Quick Create Task**, Instant Spatial Meeting launch, Theme & Sidebar layout toggles, and Super Admin Supabase Guard shortcut.
+- **System Health & Supabase Live Usage Guard (`supabase-health-guard.tsx`, `GET /api/admin/supabase-health`, `POST /api/admin/supabase-cleanup`)**: Added real-time `workspace_state` per-module KB footprint inspection, stale `msig:*` signal counter, `blob:*` / `AuditLog` telemetry, and a 1-click Free-Tier Optimizer & Cleanup tool for Super Admins.
+
+---
+
 ## [v1.5.4] - 2026-12-18
 ### Fixed (Meeting Video Connection Reliability)
 - **Cross-Peer Signal Hydration (`workspace.service.ts`)**: Hydrated fetched Supabase `msig:*` rows into the in-memory `meetingSignals` bucket and bypassed the per-room DB read coalesce window on initial join (`after === 0`) so P2P SDP offers/answers/ICE candidates are never missed across participants while keeping DB reads minimal.
