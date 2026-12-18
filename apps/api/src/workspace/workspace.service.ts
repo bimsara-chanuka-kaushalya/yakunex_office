@@ -637,6 +637,7 @@ export class WorkspaceService implements OnModuleInit {
   private lastAvatarRefreshAt = 0;
   private lastSignalPruneAt = new Map<string, number>();
   private lastSignalDbPollAt = new Map<string, number>();
+  private lastLocationPersistAt = new Map<string, { at: number; lat: number; lon: number }>();
   private meetingMutationChain: Promise<unknown> = Promise.resolve();
   private meetingSignals = new Map<string, { seq: number; items: MeetingSignalItem[] }>();
 
@@ -1421,7 +1422,7 @@ export class WorkspaceService implements OnModuleInit {
     this.persistTimer = setTimeout(() => {
       this.persistTimer = null;
       void this.persistStateNow(organizationId);
-    }, 2000);
+    }, 8000);
     if (typeof this.persistTimer.unref === 'function') {
       this.persistTimer.unref();
     }
@@ -7980,6 +7981,7 @@ export class WorkspaceService implements OnModuleInit {
       geofenceStatus = distanceMeters <= radius ? 'INSIDE_OFFICE' : 'OUTSIDE_OFFICE';
     }
 
+    const prevGeofenceStatus = record.geofenceStatus;
     record.latitude = latitude;
     record.longitude = longitude;
     record.accuracyMeters = accuracyMeters;
@@ -7990,9 +7992,19 @@ export class WorkspaceService implements OnModuleInit {
     const prevTrail = record.locationTrail ?? [];
     const lastPt = prevTrail[prevTrail.length - 1];
     if (!lastPt || lastPt.lat !== latitude || lastPt.lon !== longitude) {
-      record.locationTrail = [...prevTrail, { lat: latitude, lon: longitude, at: record.lastLocationAt }].slice(-100);
+      record.locationTrail = [...prevTrail, { lat: latitude, lon: longitude, at: record.lastLocationAt }].slice(-20);
     }
-    this.persistState(actor.organizationId);
+    // Avoid rewriting the entire workspace_state JSON to Supabase on stationary GPS pings:
+    // persist immediately on geofence events/status changes, >= 30m movement, or every 5 minutes.
+    const nowMs = Date.now();
+    const lastSaved = this.lastLocationPersistAt.get(actor.id);
+    const movedEnough =
+      !lastSaved || this.haversineMeters(latitude, longitude, lastSaved.lat, lastSaved.lon) >= 30;
+    const dueByTime = !lastSaved || nowMs - lastSaved.at >= 300_000;
+    if (zoneResult?.event || geofenceStatus !== prevGeofenceStatus || movedEnough || dueByTime) {
+      this.lastLocationPersistAt.set(actor.id, { at: nowMs, lat: latitude, lon: longitude });
+      this.persistState(actor.organizationId);
+    }
 
     return {
       ok: true,

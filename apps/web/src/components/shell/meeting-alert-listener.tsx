@@ -135,7 +135,7 @@ export function MeetingAlertListener() {
             reconnectTimer = setTimeout(() => {
               reconnectTimer = null;
               connectSse();
-            }, 2500);
+            }, 15_000);
           }
         };
       } catch {
@@ -147,15 +147,16 @@ export function MeetingAlertListener() {
     void pullFresh(true);
     connectSse();
 
-    // Backup poll: every 2s only while the push stream is down (e.g. a serverless SSE cut-off);
-    // while it is up, a light 30s safety check is enough and the screen stays quiet.
+    // Backup poll: only every 60s when the SSE push stream is down (saves Supabase free-tier quota).
+    // When streamLive is true, SSE already delivers new notifications in real time.
     fallbackTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (streamLive) return;
       const now = Date.now();
-      if (streamLive && now - lastPullAt < 30_000) return;
+      if (now - lastPullAt < 55_000) return;
       lastPullAt = now;
       void pullFresh(false);
-    }, 2000);
+    }, 60_000);
 
     // Cross-tab BroadcastChannel for 0ms sync when host starts a meeting in another tab
     try {
@@ -170,8 +171,13 @@ export function MeetingAlertListener() {
     }
 
     const onLocalTrigger = () => void pullFresh(false);
+    const onFocusRefresh = () => {
+      if (Date.now() - lastPullAt < 60_000) return;
+      lastPullAt = Date.now();
+      void pullFresh(false);
+    };
     window.addEventListener('yakunex:meeting-started', onLocalTrigger);
-    window.addEventListener('focus', onLocalTrigger);
+    window.addEventListener('focus', onFocusRefresh);
 
     return () => {
       closed = true;
@@ -181,7 +187,7 @@ export function MeetingAlertListener() {
       bc?.close();
       window.removeEventListener('pointerdown', askPerm);
       window.removeEventListener('yakunex:meeting-started', onLocalTrigger);
-      window.removeEventListener('focus', onLocalTrigger);
+      window.removeEventListener('focus', onFocusRefresh);
     };
   }, [enqueueAlerts, user]);
 

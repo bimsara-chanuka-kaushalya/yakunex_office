@@ -52,8 +52,8 @@ type Popup =
   | { kind: 'unauthorized'; distance: number | null }
   | { kind: 'location-off' };
 
-const SEND_EVERY_MS = 60_000;
-const HEARTBEAT_MS = 120_000;
+const SEND_EVERY_MS = 120_000;
+const HEARTBEAT_MS = 180_000;
 
 function colomboNow() {
   const local = new Date(Date.now() + 330 * 60_000).toISOString();
@@ -98,8 +98,13 @@ export function AttendanceAssistant() {
 
   const enabled = status === 'authenticated' && Boolean(user) && !previewRole;
 
+  const lastRulesLoadRef = useRef(0);
   const load = useCallback(async () => {
     if (!enabled) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - lastRulesLoadRef.current < 30_000) return;
+    lastRulesLoadRef.current = now;
     try {
       setRules(await liveGet<MyRules>('/attendance/my-rules'));
     } catch {
@@ -109,7 +114,7 @@ export function AttendanceAssistant() {
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 60_000);
+    const id = setInterval(() => void load(), 300_000);
     return () => clearInterval(id);
   }, [load]);
   useLiveSync(load, enabled);
@@ -213,9 +218,9 @@ export function AttendanceAssistant() {
           void send(pos);
         },
         onError,
-        { enableHighAccuracy: true, maximumAge: 30_000, timeout: 20_000 },
+        { enableHighAccuracy: true, maximumAge: 60_000, timeout: 20_000 },
       );
-    }, 15_000);
+    }, 60_000);
     return () => {
       navigator.geolocation.clearWatch(watchId);
       clearInterval(heartbeat);

@@ -47,7 +47,7 @@ export class RbacService {
       return cached.permissions;
     }
 
-    const [defaults, overrides, userRecord] = await Promise.all([
+    const [defaults, overrides, cachedUser] = await Promise.all([
       this.prisma.rolePermission.findMany({
         where: { organizationId, role },
         select: { permissionKey: true },
@@ -56,14 +56,16 @@ export class RbacService {
         where: { userId },
         select: { permissionKey: true, granted: true },
       }),
-      this.prisma.user?.findUnique?.({
-        where: { id: userId },
-        select: { title: true },
-      }) ?? Promise.resolve(null),
+      typeof this.prisma.findActiveUserCached === 'function'
+        ? this.prisma.findActiveUserCached(userId)
+        : this.prisma.user?.findUnique?.({
+            where: { id: userId },
+            select: { title: true },
+          }) ?? Promise.resolve(null),
     ]);
 
     const effective = new Set<string>(defaults.map((d) => d.permissionKey));
-    const designationRules = resolveDesignationOverrides(userRecord?.title);
+    const designationRules = resolveDesignationOverrides(cachedUser?.title);
     if (designationRules) {
       for (const g of designationRules.grants) effective.add(g);
       for (const r of designationRules.revokes) effective.delete(r);
@@ -75,7 +77,8 @@ export class RbacService {
         effective.delete(override.permissionKey);
       }
     }
-    this.cache.set(cacheKey, { expiresAt: now + 60_000, permissions: effective });
+    // Cache effective permissions for 10 minutes (mutations call invalidateCache immediately).
+    this.cache.set(cacheKey, { expiresAt: now + 600_000, permissions: effective });
     return effective;
   }
 

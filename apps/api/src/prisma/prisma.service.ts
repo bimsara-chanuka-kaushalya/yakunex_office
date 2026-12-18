@@ -128,7 +128,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       return;
     }
     this.allUsersCache.set(user.id, user);
-    this.userCache.set(user.id, { expiresAt: Date.now() + 300_000, user });
+    this.userCache.set(user.id, { expiresAt: Date.now() + 900_000, user });
   }
 
   getCachedUsers(organizationId?: string): User[] {
@@ -216,8 +216,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       try {
         await this.$connect();
         this.logger.log('✅ Connected to PostgreSQL / Supabase database successfully.');
-        await this.ensureCompanyIds();
-        await this.ensureDatabaseRls();
+        // Skip heavy DDL + full-table user/avatar scans on serverless production cold starts
+        // (schema, companyIds, and RLS policies are already applied in Supabase).
+        const runBootMaintenance =
+          process.env.RUN_BOOT_MIGRATIONS === 'true' ||
+          (!config.isProd && process.env.VERCEL !== '1');
+        if (runBootMaintenance) {
+          await this.ensureCompanyIds();
+          await this.ensureDatabaseRls();
+        }
         return;
       } catch (error) {
         this.logger.warn(

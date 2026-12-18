@@ -7,6 +7,15 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v1.5.3] - 2026-12-18
+### Performance (Ultra-Low Supabase Free-Tier Footprint)
+- **Eliminated Serverless Cold-Start DDL & Full Avatar Dumps (`prisma.service.ts`)**: Skipped `ensureCompanyIds()` (which ran `ALTER TABLE` + downloaded all `User` rows including base64 `avatarUrl`s) and `ensureDatabaseRls()` DDL loops on production Vercel serverless cold starts (opt-in via `RUN_BOOT_MIGRATIONS=true`), and extended `userCache` TTL to `15 minutes`.
+- **Eliminated 2-Second Global Notification Poll (`meeting-alert-listener.tsx`)**: Changed `fallbackTimer` from `2s` to `60s` (disabled while SSE is live), throttled window `focus` refreshes to `60s`, and raised SSE reconnect backoff to `15s`.
+- **Smart GPS Persistence & Throttled Shell Polls (`workspace.service.ts`, `attendance-assistant.tsx`)**: Stopped rewriting `workspace_state` on stationary GPS pings (persists immediately on geofence events/status changes, >= 30m movement, or every 5 minutes), raised background `persistState` debounce to `8s`, raised `/attendance/my-rules` poll to `5 minutes` (with `30s` live-sync throttle), and raised GPS cadence to `2m / 3m` heartbeat.
+- **Reduced RBAC DB Queries (`rbac.service.ts`)**: Extended `effectivePermissions` cache TTL from `60s` to `10 minutes` and reused `findActiveUserCached()` instead of running a separate `user.findUnique` query.
+
+---
+
 ## [v1.5.2] - 2026-12-18
 ### Fixed (Meeting Video Stuck on "Connecting")
 - **LiveKit SFU Disconnect-Reconnect Loop (`meeting-studio.tsx`)**: Replaced the unstable `room.breakoutRooms` array reference in `initSfu`'s `useEffect` dependency array with a stable primitive `activeBreakoutRoomCode` string so room polls no longer disconnect and reconnect LiveKit every 2 seconds.
