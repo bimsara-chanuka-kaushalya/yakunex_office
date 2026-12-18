@@ -554,9 +554,15 @@ function ParticipantTile({
   iceTurnConfigured?: boolean;
   onRetryConnection?: (userId: string) => void;
 }) {
-  const hasLiveVideo =
-    participant.camOn &&
-    Boolean(stream?.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled));
+  const hasLiveTrack = Boolean(
+    stream?.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled),
+  );
+  const hasUnmutedLiveTrack = Boolean(
+    stream?.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled && !t.muted),
+  );
+  const hasLiveVideo = isSelf
+    ? participant.camOn && hasLiveTrack
+    : (participant.camOn && hasLiveTrack) || hasUnmutedLiveTrack;
 
   const selfFilterStyle: React.CSSProperties | undefined = isSelf
     ? {
@@ -1455,6 +1461,13 @@ export function MeetingStudio({
         lkRoom
           .on(RoomEvent.TrackSubscribed, upsertRemoteTrack)
           .on(RoomEvent.TrackUnsubscribed, removeRemoteTrack)
+          .on(RoomEvent.TrackPublished, (pub) => {
+            try {
+              pub.setSubscribed(true);
+            } catch {
+              // Auto-subscribe already active
+            }
+          })
           .on(RoomEvent.TrackUnmuted, (pub, participant) => {
             if (participant.identity && participant.identity !== currentUser.id && pub.track) {
               upsertRemoteTrack(
@@ -1616,7 +1629,11 @@ export function MeetingStudio({
             : false,
         });
       } catch {
-        // Fallback 1: try 720p video + audio if 1080p constraints were rejected
+        // Brief settle for Windows/macOS webcam driver releasing PreJoin preview lock
+        if (initialCamOn) {
+          await new Promise((r) => setTimeout(r, 350));
+        }
+        // Fallback 1: try 720p video + audio if 1080p constraints were rejected or camera was releasing
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             audio: initialMicOn
@@ -2696,6 +2713,7 @@ export function MeetingStudio({
       }
 
       if (sig.type === 'peer-joined') {
+        if (sfuModeRef.current) return;
         const joinedId = String(payload.userId ?? fromId);
         if (joinedId === currentUser.id) return;
         const joinedAt = typeof payload.joinedAt === 'string' ? payload.joinedAt : '';
@@ -2716,6 +2734,7 @@ export function MeetingStudio({
       }
 
       if (sig.type === 'need-offer') {
+        if (sfuModeRef.current) return;
         const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId : '';
         const wantsReset = Boolean(payload.reset);
         if (wantsReset && sessionId && !seenNeedOfferSessionsRef.current.has(sessionId)) {
@@ -2759,6 +2778,7 @@ export function MeetingStudio({
       }
 
       if (sig.type === 'offer') {
+        if (sfuModeRef.current) return;
         if (payload.screenStreamId) {
           remoteScreenStreamIdsRef.current[fromId] = String(payload.screenStreamId);
         }
@@ -2809,6 +2829,7 @@ export function MeetingStudio({
       }
 
       if (sig.type === 'answer') {
+        if (sfuModeRef.current) return;
         if (payload.screenStreamId) {
           remoteScreenStreamIdsRef.current[fromId] = String(payload.screenStreamId);
         }
@@ -2835,6 +2856,7 @@ export function MeetingStudio({
       }
 
       if (sig.type === 'ice-candidate' || sig.type === 'ice-batch') {
+        if (sfuModeRef.current) return;
         const listIn: RTCIceCandidateInit[] =
           sig.type === 'ice-batch' && Array.isArray(payload.candidates)
             ? (payload.candidates as RTCIceCandidateInit[])

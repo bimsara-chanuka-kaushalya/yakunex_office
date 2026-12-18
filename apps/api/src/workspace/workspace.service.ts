@@ -6019,7 +6019,9 @@ export class WorkspaceService implements OnModuleInit {
     try {
       const orgId = await this.resolveOrgId(actor.organizationId);
       const lastDbPoll = this.lastSignalDbPollAt.get(id) ?? 0;
-      if (orgId && this.prisma.systemSetting?.findMany && now - lastDbPoll >= 1200) {
+      // Always read DB on initial join (after === 0); otherwise coalesce cross-user DB reads to 600ms
+      // and hydrate in-memory meetingSignals so every participant on this instance receives them immediately.
+      if (orgId && this.prisma.systemSetting?.findMany && (after === 0 || now - lastDbPoll >= 600)) {
         this.lastSignalDbPollAt.set(id, now);
         const prefix = `msig:${id}:`;
         const keyFilter: Prisma.StringFilter =
@@ -6034,6 +6036,20 @@ export class WorkspaceService implements OnModuleInit {
         dbItems = rows
           .map((r) => r.value as unknown as MeetingSignalItem | null)
           .filter((v): v is MeetingSignalItem => Boolean(v && typeof v.createdAt === 'number'));
+
+        if (dbItems.length > 0) {
+          const bucket = this.meetingSignals.get(id) ?? { seq: 0, items: [] };
+          const existingIds = new Set(bucket.items.map((x) => x.id));
+          for (const item of dbItems) {
+            if (!existingIds.has(item.id)) {
+              existingIds.add(item.id);
+              bucket.items.push(item);
+            }
+            if (item.seq > bucket.seq) bucket.seq = item.seq;
+          }
+          bucket.items = bucket.items.filter((x) => now - x.createdAt < 90_000).slice(-500);
+          this.meetingSignals.set(id, bucket);
+        }
 
         // Prune expired signal rows (>90s) in background at most once every 60s per room
         const lastPruned = this.lastSignalPruneAt.get(id) ?? 0;

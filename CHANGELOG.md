@@ -7,6 +7,14 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v1.5.4] - 2026-12-18
+### Fixed (Meeting Video Connection Reliability)
+- **Cross-Peer Signal Hydration (`workspace.service.ts`)**: Hydrated fetched Supabase `msig:*` rows into the in-memory `meetingSignals` bucket and bypassed the per-room DB read coalesce window on initial join (`after === 0`) so P2P SDP offers/answers/ICE candidates are never missed across participants while keeping DB reads minimal.
+- **SFU vs P2P Isolation (`meeting-studio.tsx`)**: Guarded P2P `peer-joined`, `need-offer`, `offer`, `answer`, and `ice-candidate`/`ice-batch` handlers when LiveKit SFU is active so ghost P2P connections cannot overwrite `peerConnStates` or conflict with SFU video streams, and explicitly subscribed on `RoomEvent.TrackPublished`.
+- **Instant Remote Video Rendering & Camera Handoff (`meeting-studio.tsx`)**: Allowed `ParticipantTile` to display live unmuted remote video tracks immediately without waiting for the next server room poll to flip `camOn`, and added a `350ms` hardware settle retry on initial `getUserMedia` after `PreJoinGreenRoom` releases the webcam lock.
+
+---
+
 ## [v1.5.3] - 2026-12-18
 ### Performance (Ultra-Low Supabase Free-Tier Footprint)
 - **Eliminated Serverless Cold-Start DDL & Full Avatar Dumps (`prisma.service.ts`)**: Skipped `ensureCompanyIds()` (which ran `ALTER TABLE` + downloaded all `User` rows including base64 `avatarUrl`s) and `ensureDatabaseRls()` DDL loops on production Vercel serverless cold starts (opt-in via `RUN_BOOT_MIGRATIONS=true`), and extended `userCache` TTL to `15 minutes`.
