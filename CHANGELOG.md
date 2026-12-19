@@ -7,6 +7,15 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v0.2.1.1] - 2026-12-19
+### Cleanup, Fixes & Testing
+- **Removed Dead Code & Unused Dependencies**: Deleted unused legacy Leaflet/OpenStreetMap component (`live-location-map.tsx`), removed unused `leaflet` and `@types/leaflet` packages from `apps/web/package.json`, removed unused `.glass-card` CSS rule, removed stale `apps/web/tsconfig.tsbuildinfo`, and updated stale legacy Zoom/WhatsApp comments and nav descriptions (`nav.ts`, `alerts.ts`, `meeting-studio.tsx`, `chat-view.tsx`).
+- **Fixed Silently Ignored Tailwind v3 Classes (`tailwind.config.ts`)**: Added missing spacing tokens (`4.5`, `7.5`, `8.5`, `9.5`, `13`) and opacity steps (`8`, `12`, `14`, `18`, `22`) so all Executive Studio & 3D Liquid Glass icons, borders, pill heights, and amber tints render with exact precision.
+- **Fixed Timebox Background-Tab Drift (`studio-timebox-pill.tsx`)**: Anchored countdown ticks to wall-clock `endsAtRef` (`500ms` interval) so the timer never drifts when tabs are throttled.
+- **Fixed Supabase Health Guard UI & Signal Count (`supabase-health-guard.tsx`, `workspace.service.ts`)**: Fixed literal backticks around `msig:*` in JSX, aligned `getSupabaseHealth` stale-signal count with `runSupabaseCleanup`'s `>120s` cutoff, pruned expired in-memory `meetingSignals` buckets on cleanup, and added Jest unit test coverage for Super Admin RBAC (`workspace-admin-data.spec.ts`).
+
+---
+
 ## [v0.2.1.0] - 2026-12-18
 ### Added (Next-Gen Executive Spatial Meeting Studio)
 - **Live Agenda, Action Items & 1-Click Task Creator (`studio-agenda-panel.tsx`)**: Replaced plain meeting notes with an interactive **Studio Brief** panel — add and check off live agenda items, push any action item straight into Yakunex Tasks (`POST /api/tasks`) with 1 click, write shared minutes, and copy/download a formatted Executive Brief (`.md`).

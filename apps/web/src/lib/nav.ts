@@ -254,7 +254,7 @@ export const NAV_SECTIONS: { title: { en: string; si: string }; items: NavItem[]
         allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER', 'STAFF', 'INTERN'],
         phase: 4,
         ready: true,
-        description: 'Zoom Pro video meetings, waiting rooms, whiteboard, polls & recordings.',
+        description: 'Yakunex Spatial Studio meetings, waiting lounge, whiteboard, polls & recordings.',
       },
     ],
   },

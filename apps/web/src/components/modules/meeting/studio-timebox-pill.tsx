@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { playAlertChime } from '@/lib/alerts';
 import { cn } from '@/lib/cn';
@@ -21,6 +21,7 @@ export interface TimeboxSyncState {
 
 /**
  * Floating Top HUD Timebox / Talk-Timer capsule for crisp standups & executive reviews.
+ * Anchored to wall-clock `endsAt` so background tab throttling never drifts the timer.
  * Syncs across participants via LiveKit DataChannel with zero Supabase DB overhead.
  */
 export function StudioTimeboxPill({
@@ -34,6 +35,7 @@ export function StudioTimeboxPill({
   const [totalSec, setTotalSec] = useState(0);
   const [remaining, setRemaining] = useState(0);
   const [running, setRunning] = useState(false);
+  const endsAtRef = useRef<number | null>(null);
 
   // Sync incoming remote timer state
   useEffect(() => {
@@ -41,28 +43,46 @@ export function StudioTimeboxPill({
     setTotalSec(externalState.totalSec);
     setRunning(externalState.running);
     if (externalState.running && externalState.endsAt) {
+      endsAtRef.current = externalState.endsAt;
       setRemaining(Math.max(0, Math.round((externalState.endsAt - Date.now()) / 1000)));
     } else {
+      endsAtRef.current = null;
       setRemaining(Math.max(0, externalState.remainingSec));
     }
   }, [externalState]);
 
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
+    const tick = () => {
+      const target = endsAtRef.current;
+      if (target) {
+        const next = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+        if (next <= 0) {
+          endsAtRef.current = null;
+          setRemaining(0);
           setRunning(false);
           playAlertChime();
-          return 0;
+        } else {
+          setRemaining(next);
         }
-        return prev - 1;
-      });
-    }, 1000);
+      } else {
+        setRemaining((prev) => {
+          if (prev <= 1) {
+            setRunning(false);
+            playAlertChime();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
+    };
+    const id = setInterval(tick, 500);
     return () => clearInterval(id);
   }, [running]);
 
   const startPreset = (sec: number) => {
+    const endsAt = Date.now() + sec * 1000;
+    endsAtRef.current = endsAt;
     setTotalSec(sec);
     setRemaining(sec);
     setRunning(true);
@@ -70,23 +90,26 @@ export function StudioTimeboxPill({
     onSync?.({
       totalSec: sec,
       remainingSec: sec,
-      endsAt: Date.now() + sec * 1000,
+      endsAt,
       running: true,
     });
   };
 
   const toggleRun = () => {
     const next = !running;
+    const endsAt = next ? Date.now() + remaining * 1000 : null;
+    endsAtRef.current = endsAt;
     setRunning(next);
     onSync?.({
       totalSec,
       remainingSec: remaining,
-      endsAt: next ? Date.now() + remaining * 1000 : null,
+      endsAt,
       running: next,
     });
   };
 
   const clearTimer = () => {
+    endsAtRef.current = null;
     setRunning(false);
     setTotalSec(0);
     setRemaining(0);

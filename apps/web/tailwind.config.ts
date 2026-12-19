@@ -34,6 +34,20 @@ const config: Config = {
         sans: ['var(--font-ui)', 'var(--font-sinhala)'],
         mono: ['var(--font-mono)'],
       },
+      spacing: {
+        '4.5': '1.125rem',
+        '7.5': '1.875rem',
+        '8.5': '2.125rem',
+        '9.5': '2.375rem',
+        '13': '3.25rem',
+      },
+      opacity: {
+        '8': '0.08',
+        '12': '0.12',
+        '14': '0.14',
+        '18': '0.18',
+        '22': '0.22',
+      },
       borderRadius: {
         '4xl': '2rem',
       },

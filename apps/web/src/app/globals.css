@@ -149,10 +149,6 @@
     to { transform: translateX(100%); }
   }
 
-  .glass-card {
-    @apply material border border-line/70 shadow-card;
-  }
-
   /* ─── Yakunex v0.2.0.0 Executive Neo-Luxury Studio Surfaces ─── */
   .studio-canvas {
     background-color: rgb(var(--background));

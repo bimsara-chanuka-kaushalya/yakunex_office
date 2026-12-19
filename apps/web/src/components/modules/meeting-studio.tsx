@@ -810,7 +810,7 @@ function ParticipantTile({
   );
 }
 
-/** Zoom-Style In-Call Studio with Hybrid LiveKit SFU + WebRTC P2P Video, Audio, Screen Share & Full Enterprise Controls */
+/** Yakunex Spatial In-Call Studio with Hybrid LiveKit SFU + WebRTC P2P Video, Audio, Screen Share & Full Enterprise Controls */
 export function MeetingStudio({
   initialRoom,
   initialMicOn,
@@ -5656,7 +5656,7 @@ export function MeetingStudio({
                     )
                   )}
 
-                  {/* Zoom Pro Screen Share Tools: Side-by-Side, Zoom, Annotate, Optimize */}
+                  {/* Spatial Screen Share Tools: Side-by-Side, Zoom, Annotate, Optimize */}
                   <button
                     type="button"
                     onClick={() => setSideBySideShare((v) => !v)}

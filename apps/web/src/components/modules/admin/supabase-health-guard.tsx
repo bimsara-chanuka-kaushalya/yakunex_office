@@ -138,7 +138,9 @@ export function SupabaseHealthGuard() {
                 <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-ink">
                   {health.staleSignalRows}
                 </p>
-                <p className="mt-1 text-[11px] text-muted">Expired `msig:*` rows</p>
+                <p className="mt-1 text-[11px] text-muted">
+                  Expired <code className="rounded bg-ink/[0.06] px-1 font-mono text-[10px] dark:bg-white/10">msig:*</code> rows
+                </p>
               </div>
 
               <div className="rounded-2xl border border-line/70 bg-canvas/60 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">

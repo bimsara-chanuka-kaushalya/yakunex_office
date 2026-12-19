@@ -79,4 +79,19 @@ describe('Super Admin data manager & sidebar access', () => {
     expect(saved).toEqual({ INTERN: { chat: 'HIDDEN', meetings: 'LOCKED', bugs: 'SHOWN' } });
     expect(svc.getModuleAccess()).toEqual(saved);
   });
+
+  it('restricts Supabase health guard & cleanup strictly to Super Admin', async () => {
+    const { svc } = makeService();
+    await expect(svc.getSupabaseHealth(hr)).rejects.toThrow(ForbiddenException);
+    await expect(svc.runSupabaseCleanup(pm)).rejects.toThrow(ForbiddenException);
+
+    const health = await svc.getSupabaseHealth(admin);
+    expect(['HEALTHY', 'WATCH', 'ACTION_NEEDED']).toContain(health.status);
+    expect(health.snapshotKb).toBeGreaterThanOrEqual(0);
+    expect(health.breakdownKb).toHaveProperty('meetings');
+
+    const cleanup = await svc.runSupabaseCleanup(admin);
+    expect(cleanup.ok).toBe(true);
+    expect(cleanup.afterKb).toBeLessThanOrEqual(cleanup.beforeKb);
+  });
 });

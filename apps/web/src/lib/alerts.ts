@@ -35,7 +35,7 @@ export function playAlertChime() {
   }
 }
 
-/** Play a pleasant Zoom-style 3-note chime when a live meeting starts or someone joins waiting room. */
+/** Play a pleasant 3-note chime when a live meeting starts or someone joins the waiting lounge. */
 export function playMeetingStartChime() {
   if (typeof window === 'undefined') return;
   try {

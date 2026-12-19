@@ -132,7 +132,7 @@ function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-LK', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 }
 
-/** WhatsApp-style list time: 14:05 today, "Yesterday", weekday this week, else a short date. */
+/** Compact conversation list timestamp: 14:05 today, "Yesterday", weekday this week, else a short date. */
 function listTimeLabel(iso: string): string {
   const key = dayKey(iso);
   if (key === dayKey(new Date().toISOString())) return timeLabel(iso);

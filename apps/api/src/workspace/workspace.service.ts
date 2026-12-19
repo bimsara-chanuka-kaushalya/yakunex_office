@@ -8458,7 +8458,13 @@ export class WorkspaceService implements OnModuleInit {
     if (orgId) {
       const [msigCount, blobCount, auditCount] = await Promise.all([
         this.prisma.systemSetting
-          ?.count?.({ where: { organizationId: orgId, key: { startsWith: 'msig:' } } })
+          ?.count?.({
+            where: {
+              organizationId: orgId,
+              key: { startsWith: 'msig:' },
+              updatedAt: { lt: new Date(Date.now() - 120_000) },
+            },
+          })
           .catch(() => 0) ?? Promise.resolve(0),
         this.prisma.systemSetting
           ?.count?.({ where: { organizationId: orgId, key: { startsWith: 'blob:' } } })
@@ -8533,6 +8539,14 @@ export class WorkspaceService implements OnModuleInit {
         })
         .catch(() => ({ count: 0 }));
       deletedOldAuditLogs = Number(auditRes?.count ?? 0);
+    }
+
+    // Clear expired in-memory meeting signal buckets (>90s) as well
+    const memCutoff = Date.now() - 90_000;
+    for (const [mtgId, bucket] of this.meetingSignals.entries()) {
+      const alive = bucket.items.filter((item) => item.createdAt >= memCutoff);
+      if (alive.length === 0) this.meetingSignals.delete(mtgId);
+      else this.meetingSignals.set(mtgId, { ...bucket, items: alive });
     }
 
     this.pruneState();
