@@ -10,6 +10,14 @@ Use `node scripts/bump-version.mjs <major|feature|improvement|fix>` to bump vers
 
 ---
 
+## [V0.2.3.1] - 2026-12-19
+### Fixed (Bug Fixes & Dead CSS Cleanup)
+- **Fixed `Asia/Colombo` Daily/Monthly Rollover Bug in Time Tracker API (`workspace.service.ts`)**: `listTimeEntries` now derives `todayPrefix`, `monthPrefix`, and each entry's date strictly via `colomboClock(...)` (`UTC+05:30`) with a finite-timestamp guard so entries logged between `00:00–05:30 AM` SLT never land in the wrong day/month and invalid timestamps cannot throw `RangeError`. Added regression unit test coverage in `workspace-full.spec.ts`.
+- **Fixed Browser-Local Timezone Bug in Weekly Timesheet (`jibble-time-tracker.tsx`)**: Rebuilt `weekDays` calculation using Colombo-shifted UTC (`+330m`, `getUTCDay()`, `Date.UTC(...)`) so the Mon–Sun week strip never shifts on non-SLT browsers or during `00:00–05:30 AM` SLT.
+- **Removed Orphaned CSS Class (`globals.css`)**: Deleted the unused `.liquid-video-pod` rule left over after `V0.2.2.0` migrated meeting video tiles to `.broadcast-pod`.
+
+---
+
 ## [V0.2.3.0] - 2026-12-19
 ### Added & Rebuilt (100% Jibble-Grade Time Tracker)
 - **Brand-New Modular `JibbleTimeTracker` (`jibble-time-tracker.tsx`, `workforce-views.tsx`)**: Completely rebuilt `/time-tracker` to match Jibble's signature workflow and UX while staying synced to Yakunex's Executive Studio theme:

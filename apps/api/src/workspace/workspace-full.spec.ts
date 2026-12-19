@@ -423,5 +423,73 @@ describe('WorkspaceService Full-System Coverage (All 14 Modules)', () => {
     const mt = await svc.createMeetingFromChannel(staffActor, 'ch_general', { title: 'Quick Sync' });
     expect(mt.roomCode).toBeTruthy();
   });
+
+  it('computes listTimeEntries daily and monthly totals using Asia/Colombo rollover', () => {
+    const { svc } = makeService();
+    jest.useFakeTimers();
+    try {
+      // 2026-12-31T20:00:00Z === 2027-01-01 01:30:00 Asia/Colombo (UTC+05:30)
+      jest.setSystemTime(new Date('2026-12-31T20:00:00.000Z'));
+      (svc as unknown as { timeEntries: Array<Record<string, unknown>> }).timeEntries = [
+        {
+          id: 'te_prev_day_slt',
+          userId: staffActor.id,
+          userName: staffActor.fullName,
+          projectId: null,
+          projectName: 'General',
+          taskId: null,
+          taskTitle: 'General',
+          source: 'MANUAL',
+          // 2026-12-31 23:30 SLT (same UTC day/month, previous SLT day/month/year)
+          startedAt: '2026-12-31T18:00:00.000Z',
+          endedAt: '2026-12-31T18:30:00.000Z',
+          durationMinutes: 30,
+          billable: true,
+          note: 'Late night prev month',
+          status: 'SAVED',
+        },
+        {
+          id: 'te_curr_day_slt',
+          userId: staffActor.id,
+          userName: staffActor.fullName,
+          projectId: null,
+          projectName: 'General',
+          taskId: null,
+          taskTitle: 'General',
+          source: 'MANUAL',
+          // 2027-01-01 00:30 SLT (still 2026-12-31 in UTC)
+          startedAt: '2026-12-31T19:00:00.000Z',
+          endedAt: '2026-12-31T19:45:00.000Z',
+          durationMinutes: 45,
+          billable: true,
+          note: 'Early morning new month',
+          status: 'SAVED',
+        },
+        {
+          id: 'te_invalid_ts',
+          userId: staffActor.id,
+          userName: staffActor.fullName,
+          projectId: null,
+          projectName: 'General',
+          taskId: null,
+          taskTitle: 'General',
+          source: 'MANUAL',
+          startedAt: 'invalid-date',
+          endedAt: '2026-12-31T19:50:00.000Z',
+          durationMinutes: 15,
+          billable: false,
+          note: 'Corrupt timestamp guard',
+          status: 'SAVED',
+        },
+      ];
+
+      const res = svc.listTimeEntries(staffActor);
+      expect(res.summary.todayMinutes).toBe(45);
+      expect(res.summary.monthMinutes).toBe(45);
+      expect(res.summary.weekMinutes).toBe(75);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 

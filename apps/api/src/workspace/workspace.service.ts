@@ -2246,18 +2246,22 @@ export class WorkspaceService implements OnModuleInit {
 
     const own = this.timeEntries.filter((t) => t.userId === actor.id && t.endedAt !== null);
     const now = new Date();
-    const todayPrefix = now.toISOString().slice(0, 10);
+    const todayPrefix = colomboClock(now).date;
     const weekStartMs = now.getTime() - 7 * 86_400_000;
-    const monthPrefix = now.toISOString().slice(0, 7);
+    const monthPrefix = todayPrefix.slice(0, 7);
+    const entryColomboDate = (iso: string): string => {
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? colomboClock(new Date(ms)).date : '';
+    };
 
     const todayMinutes = own
-      .filter((t) => t.startedAt.startsWith(todayPrefix))
+      .filter((t) => entryColomboDate(t.startedAt) === todayPrefix)
       .reduce((s, t) => s + t.durationMinutes, 0);
     const weekMinutes = own
-      .filter((t) => new Date(t.startedAt).getTime() >= weekStartMs)
+      .filter((t) => Date.parse(t.startedAt) >= weekStartMs)
       .reduce((s, t) => s + t.durationMinutes, 0);
     const monthMinutes = own
-      .filter((t) => t.startedAt.startsWith(monthPrefix))
+      .filter((t) => entryColomboDate(t.startedAt).slice(0, 7) === monthPrefix)
       .reduce((s, t) => s + t.durationMinutes, 0);
     const approvedMinutes = own
       .filter((t) => t.status === 'APPROVED')

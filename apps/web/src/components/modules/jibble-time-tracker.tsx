@@ -271,22 +271,22 @@ export function JibbleTimeTracker() {
   const billableMinutes = entries.filter((e) => e.billable).reduce((s, e) => s + e.durationMinutes, 0);
   const billablePct = totalMinutes > 0 ? Math.round((billableMinutes / totalMinutes) * 100) : 0;
 
-  // Mon–Sun Week Days
+  // Mon–Sun Week Days (strictly anchored to Asia/Colombo UTC+05:30)
   const weekDays = useMemo(() => {
-    const now = new Date();
-    const diffToMon = (now.getDay() + 6) % 7;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - diffToMon);
-    monday.setHours(0, 0, 0, 0);
+    const shifted = new Date(Date.now() + 330 * 60_000);
+    const diffToMon = (shifted.getUTCDay() + 6) % 7;
+    const mondayUtcMs =
+      Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() - diffToMon) -
+      330 * 60_000;
+    const todayIso = dayIsoColombo();
     return Array.from({ length: 7 }).map((_, i) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
+      const d = new Date(mondayUtcMs + i * 86_400_000);
       const iso = dayIsoColombo(d);
       return {
         iso,
         short: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: TZ }),
         day: d.toLocaleDateString('en-US', { day: 'numeric', timeZone: TZ }),
-        isToday: iso === dayIsoColombo(),
+        isToday: iso === todayIso,
       };
     });
   }, []);
