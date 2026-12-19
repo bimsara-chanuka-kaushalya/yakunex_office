@@ -1,13 +1,16 @@
 # Yakunex Hub — Release Changelog
 
-All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR.PATCH`):
-- **Major (`vX.0.0`)**: Only bumped on an explicit Major System Update ("විශාල System Update එකක්").
-- **Minor (`v1.X.0`)**: New features & enhancements.
-- **Patch (`v1.0.X`)**: Bug fixes, security patches, and UI/UX polish.
+All notable changes to **Yakunex Hub** follow the 4-part Capital-`V` Versioning Standard (**`V<MAJOR>.<FEATURE>.<IMPROVEMENT>.<FIX>`**):
+- **1st – `MAJOR` (`VX.0.0.0`)**: Full Update — ප්‍රධාන Release / සම්පූර්ණ පද්ධති වෙනසක් (e.g., Architecture redesign).
+- **2nd – `FEATURE` (`V0.X.0.0`)**: New Additions — අලුත් Features එකතු කිරීම (e.g., New Dashboard, Jibble Time Tracker).
+- **3rd – `IMPROVEMENT` (`V0.0.X.0`)**: Enhancements — UI/UX, Security, Performance වැඩිදියුණු කිරීම (e.g., UI redesign).
+- **4th – `FIX` (`V0.0.0.X`)**: Bug / Error Fix — Bugs, Errors නිවැරදි කිරීම (e.g., Login error fix).
+
+Use `node scripts/bump-version.mjs <major|feature|improvement|fix>` to bump versions.
 
 ---
 
-## [v0.2.3.0] - 2026-12-19
+## [V0.2.3.0] - 2026-12-19
 ### Added & Rebuilt (100% Jibble-Grade Time Tracker)
 - **Brand-New Modular `JibbleTimeTracker` (`jibble-time-tracker.tsx`, `workforce-views.tsx`)**: Completely rebuilt `/time-tracker` to match Jibble's signature workflow and UX while staying synced to Yakunex's Executive Studio theme:
   - **Jibble Hero Time Clock Deck**: Live `HH:MM:SS` clock, color-coded `READY` / `CLOCKED IN` / `ON BREAK` status pills, signature Emerald `Start Timer` / Amber `Break` / `Switch` / Ruby `Stop` buttons, auto GPS verification chip, billable toggle, and **Regular (8h) vs Overtime (>8h)** progress bar.
@@ -18,7 +21,7 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
-## [v0.2.2.0] - 2026-12-19
+## [V0.2.2.0] - 2026-12-19
 ### Security & Privacy (Strict Recipient-Only Notification Targeting)
 - **Fixed Private Meeting Notification Leaks (`workspace.service.ts`)**: `pushMeetingNotification` now delivers invited-only meetings strictly to `[...invitedUserIds, organizerId, ...coHostIds, ...participants]` (excluding `removedUserIds`) without falling through to `allowedRoles`.
 - **Fixed Approval, Profile & DP Notification Broadcasts (`workspace.service.ts`)**: Restricted `createApproval` notifications to `['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER']` (and `['SUPER_ADMIN', 'ADMIN']` for `PROFILE_CHANGE`/`PROFILE_UPDATE`/`DP_CHANGE`), removed `PROJECT_MANAGER` from DP approvals, restricted `requestProfileChange` strictly to HR/Super Admin (previously leaked to everyone!), and stopped direct `targetUserId` alerts from leaking even to Super Admin.
@@ -30,7 +33,7 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
-## [v0.2.1.1] - 2026-12-19
+## [V0.2.1.1] - 2026-12-19
 ### Cleanup, Fixes & Testing
 - **Removed Dead Code & Unused Dependencies**: Deleted unused legacy Leaflet/OpenStreetMap component (`live-location-map.tsx`), removed unused `leaflet` and `@types/leaflet` packages from `apps/web/package.json`, removed unused `.glass-card` CSS rule, removed stale `apps/web/tsconfig.tsbuildinfo`, and updated stale legacy Zoom/WhatsApp comments and nav descriptions (`nav.ts`, `alerts.ts`, `meeting-studio.tsx`, `chat-view.tsx`).
 - **Fixed Silently Ignored Tailwind v3 Classes (`tailwind.config.ts`)**: Added missing spacing tokens (`4.5`, `7.5`, `8.5`, `9.5`, `13`) and opacity steps (`8`, `12`, `14`, `18`, `22`) so all Executive Studio & 3D Liquid Glass icons, borders, pill heights, and amber tints render with exact precision.
@@ -39,7 +42,7 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
-## [v0.2.1.0] - 2026-12-18
+## [V0.2.1.0] - 2026-12-18
 ### Added (Next-Gen Executive Spatial Meeting Studio)
 - **Live Agenda, Action Items & 1-Click Task Creator (`studio-agenda-panel.tsx`)**: Replaced plain meeting notes with an interactive **Studio Brief** panel — add and check off live agenda items, push any action item straight into Yakunex Tasks (`POST /api/tasks`) with 1 click, write shared minutes, and copy/download a formatted Executive Brief (`.md`).
 - **Live Agenda Timebox Countdown (`studio-timebox-pill.tsx`)**: Added a floating Top HUD Timebox timer (`5m`, `10m`, `15m`, `30m` sprints) with warm-amber warning, urgent ruby pulse under 60s, and Web Audio chime on completion (zero server/DB overhead).
@@ -54,7 +57,7 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
-## [v0.2.0.0] - 2026-12-18
+## [V0.2.0.0] - 2026-12-18
 ### Major System Redesign — Executive Neo-Luxury Studio
 - **Executive Neo-Luxury Studio Design Language (`globals.css`, `card.tsx`, `button.tsx`)**: Replaced the legacy flat UI across all 15+ modules with Deep Obsidian Graphite (`#090B10` / `#12151E`), Warm Architectural Alabaster (`#F4F2EC`), Burnished Warm Amber-Gold (`#E8AD40` / `#F6CB6E`) accents, specular Bento surfaces, and frosted multi-layer glass docks.
 - **Collapsible Frosted Glass Sidebar & Floating Studio Quick-Action Dock (`app-shell.tsx`, `sidebar.tsx`, `topbar.tsx`, `studio-quick-dock.tsx`)**: Replaced the fixed sidebar with a spring-animated collapsible icon-rail / studio navigation sidebar (persisted across sessions), centered desktop Floating Quick-Action Pill Bar (`Command ⌘K`, `Studio`, `Tasks`, `Chat`, `Time`, `Instant Meet`), and a Mobile-First Frosted Glass Bottom Navigation Dock.

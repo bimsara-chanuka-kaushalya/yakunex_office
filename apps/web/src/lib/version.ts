@@ -1,3 +1,10 @@
-export const APP_VERSION_NUMBER = '0.2.3.0';
-export const APP_VERSION = 'v0.2.3.0';
+export const APP_VERSION_PARTS = {
+  major: 0,
+  feature: 2,
+  improvement: 3,
+  fix: 0,
+} as const;
+
+export const APP_VERSION_NUMBER = `${APP_VERSION_PARTS.major}.${APP_VERSION_PARTS.feature}.${APP_VERSION_PARTS.improvement}.${APP_VERSION_PARTS.fix}`;
+export const APP_VERSION = `V${APP_VERSION_NUMBER}`;
 export const APP_EDITION = 'Executive Studio';

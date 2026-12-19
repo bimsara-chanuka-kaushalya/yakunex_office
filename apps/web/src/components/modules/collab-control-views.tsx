@@ -48,7 +48,7 @@ import { SupabaseHealthGuard } from '@/components/modules/admin/supabase-health-
 import { isSilentRefresh, useLiveSync } from '@/lib/use-live-sync';
 import { exportBrandedPdf } from '@/lib/pdf-export';
 import { ROLE_LABELS, type Role } from '@/lib/permissions';
-import { APP_VERSION } from '@/lib/version';
+import { APP_VERSION, APP_VERSION_PARTS } from '@/lib/version';
 import { cn } from '@/lib/cn';
 
 // ─── 2. MEETINGS PAGE (/meetings) — ZOOM-GRADE WEBRTC STUDIO ───────────────
@@ -1826,6 +1826,46 @@ export function SettingsView() {
           System Release · {APP_VERSION}
         </Badge>
       </header>
+
+      {/* 4-Part Capital-V Release Standard Card (V<MAJOR>.<FEATURE>.<IMPROVEMENT>.<FIX>) */}
+      <Card className="overflow-hidden p-5">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-mono text-2xl font-bold tracking-tight text-ink">{APP_VERSION}</p>
+            <p className="mt-0.5 text-xs text-muted">Major . Feature . Improvement . Fix</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            <div className="flex flex-col items-center rounded-2xl border border-line/70 bg-canvas/60 px-4 py-2.5 text-center dark:border-white/10 dark:bg-white/[0.03]">
+              <span className="font-mono text-2xl font-bold text-orange-500">{APP_VERSION_PARTS.major}</span>
+              <span className="mt-1 rounded-full bg-orange-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-500">
+                Major
+              </span>
+              <span className="mt-1 text-[10.5px] text-muted">Full Update</span>
+            </div>
+            <div className="flex flex-col items-center rounded-2xl border border-line/70 bg-canvas/60 px-4 py-2.5 text-center dark:border-white/10 dark:bg-white/[0.03]">
+              <span className="font-mono text-2xl font-bold text-emerald-500">{APP_VERSION_PARTS.feature}</span>
+              <span className="mt-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
+                Feature
+              </span>
+              <span className="mt-1 text-[10.5px] text-muted">New Additions</span>
+            </div>
+            <div className="flex flex-col items-center rounded-2xl border border-line/70 bg-canvas/60 px-4 py-2.5 text-center dark:border-white/10 dark:bg-white/[0.03]">
+              <span className="font-mono text-2xl font-bold text-sky-500">{APP_VERSION_PARTS.improvement}</span>
+              <span className="mt-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-500">
+                Improvement
+              </span>
+              <span className="mt-1 text-[10.5px] text-muted">Enhancements</span>
+            </div>
+            <div className="flex flex-col items-center rounded-2xl border border-line/70 bg-canvas/60 px-4 py-2.5 text-center dark:border-white/10 dark:bg-white/[0.03]">
+              <span className="font-mono text-2xl font-bold text-ink">{APP_VERSION_PARTS.fix}</span>
+              <span className="mt-1 rounded-full bg-ink/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink dark:bg-white/15">
+                Fix
+              </span>
+              <span className="mt-1 text-[10.5px] text-muted">Bug / Error Fix</span>
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {savedNotice && (
         <div className="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
