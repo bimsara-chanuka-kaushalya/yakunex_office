@@ -7,6 +7,17 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v0.2.3.0] - 2026-12-19
+### Added & Rebuilt (100% Jibble-Grade Time Tracker)
+- **Brand-New Modular `JibbleTimeTracker` (`jibble-time-tracker.tsx`, `workforce-views.tsx`)**: Completely rebuilt `/time-tracker` to match Jibble's signature workflow and UX while staying synced to Yakunex's Executive Studio theme:
+  - **Jibble Hero Time Clock Deck**: Live `HH:MM:SS` clock, color-coded `READY` / `CLOCKED IN` / `ON BREAK` status pills, signature Emerald `Start Timer` / Amber `Break` / `Switch` / Ruby `Stop` buttons, auto GPS verification chip, billable toggle, and **Regular (8h) vs Overtime (>8h)** progress bar.
+  - **1-Tap Quick Activity Switcher Pills**: Switch seamlessly between `Development`, `Testing / QA`, `Design`, `Meeting`, `Research`, `Documentation`, `Support`, and `Management` mid-shift via `/time-entries/switch`.
+  - **Live "Who's In" Team Presence Strip**: Real-time avatar chips with Emerald (`In`) / Amber (`Break`) status dots and active project tags.
+  - **4 Jibble Views**: **Daily Timeline** (`06:00–22:00` visual color-coded activity bar + chronological punch stream + `Log Gap`), **Weekly Timesheet Matrix** (Mon–Sun with daily OT >8h calculation & 1-click Submit Week), **Projects & Activities Analytics** (visual hour distribution bars), and **Filterable Entry Log** with search, status filters, CSV & branded PDF export.
+  - **Quick Duration Manual Entry Chips**: `15m`, `30m`, `1h`, `2h`, `4h`, `8h` instant presets.
+
+---
+
 ## [v0.2.2.0] - 2026-12-19
 ### Security & Privacy (Strict Recipient-Only Notification Targeting)
 - **Fixed Private Meeting Notification Leaks (`workspace.service.ts`)**: `pushMeetingNotification` now delivers invited-only meetings strictly to `[...invitedUserIds, organizerId, ...coHostIds, ...participants]` (excluding `removedUserIds`) without falling through to `allowedRoles`.
