@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useLang, useTheme } from '@/components/providers';
 import { useToast } from '@/components/ui/toast';
-import { ApiError, post } from '@/lib/api';
+import { ApiError, liveGet, post } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { ALL_NAV_ITEMS, isNavItemVisibleForRole } from '@/lib/nav';
 import { PERMISSIONS } from '@/lib/permissions';
@@ -47,6 +47,8 @@ export function CommandPalette() {
   const [cursor, setCursor] = useState(0);
   const [quickTaskMode, setQuickTaskMode] = useState(false);
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [quickTaskProjectId, setQuickTaskProjectId] = useState('');
+  const [quickProjects, setQuickProjects] = useState<Array<{ id: string; code: string; name: string }>>([]);
   const [creatingTask, setCreatingTask] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -230,6 +232,21 @@ export function CommandPalette() {
     await c.run();
   }
 
+  useEffect(() => {
+    if (!quickTaskMode || quickProjects.length > 0) return;
+    let active = true;
+    liveGet<Array<{ id: string; code: string; name: string }>>('/projects')
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setQuickProjects(list.map((p) => ({ id: p.id, code: p.code, name: p.name })));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [quickTaskMode, quickProjects.length]);
+
   async function submitQuickTask(e: React.FormEvent) {
     e.preventDefault();
     const title = quickTaskTitle.trim();
@@ -238,10 +255,12 @@ export function CommandPalette() {
     try {
       await post('/tasks', {
         title,
+        ...(quickTaskProjectId ? { projectId: quickTaskProjectId } : {}),
         priority: 'MEDIUM',
         status: 'TODO',
       });
       toast.success(`Task created: ${title}`);
+      setQuickTaskProjectId('');
       setOpen(false);
       router.refresh();
     } catch (err) {
@@ -285,6 +304,21 @@ export function CommandPalette() {
               className="h-12 w-full rounded-xl border border-line bg-surface/80 px-4 text-sm text-ink outline-none focus:border-gold dark:border-white/10 dark:bg-black/30"
               required
             />
+            {quickProjects.length > 0 && (
+              <select
+                value={quickTaskProjectId}
+                onChange={(e) => setQuickTaskProjectId(e.target.value)}
+                aria-label="Project for quick task"
+                className="mt-2.5 h-9 w-full rounded-xl border border-line bg-surface/80 px-3 text-xs text-ink outline-none focus:border-gold dark:border-white/10 dark:bg-black/30"
+              >
+                <option value="">Project: General Work (GEN)</option>
+                {quickProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} — {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[11px] text-muted">Creates a TODO task instantly in your workspace.</span>
               <button

@@ -22,7 +22,6 @@ import {
   DoorOpen,
   Download,
   Edit3,
-  FileDown,
   Hand,
   LayoutGrid,
   Lock,
@@ -34,6 +33,7 @@ import {
   Minimize2,
   MonitorUp,
   MoreHorizontal,
+  Palette,
   Paperclip,
   Pause,
   PenTool,
@@ -88,6 +88,8 @@ import {
 } from './meeting/meeting-types';
 import { exportMeetingAttendancePdf } from './meeting/calendar-export';
 import { WhiteboardOverlay } from './meeting/whiteboard-overlay';
+import { StudioTimeboxPill, type TimeboxSyncState } from './meeting/studio-timebox-pill';
+import { StudioAgendaPanel, type AgendaItem } from './meeting/studio-agenda-panel';
 import { PollsQaPanel } from './meeting/polls-qa-panel';
 import { BreakoutRoomsModal } from './meeting/breakout-rooms-modal';
 import { SecurityPopover } from './meeting/security-popover';
@@ -844,6 +846,27 @@ export function MeetingStudio({
   const [screenOn, setScreenOn] = useState(false);
   const [handRaised, setHandRaised] = useState(false);
   const [layoutMode, setLayoutMode] = useState<'gallery' | 'speaker'>('gallery');
+  const [studioAmbiance, setStudioAmbiance] = useState<'obsidian-gold' | 'midnight-aurora' | 'warm-bronze' | 'stealth-oled'>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('yh-studio-ambiance');
+        if (saved === 'obsidian-gold' || saved === 'midnight-aurora' || saved === 'warm-bronze' || saved === 'stealth-oled') {
+          return saved;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    return 'obsidian-gold';
+  });
+  const [syncedAgenda, setSyncedAgenda] = useState<AgendaItem[] | null>(null);
+  const [syncedTimebox, setSyncedTimebox] = useState<TimeboxSyncState | null>(null);
+  const [glassDialog, setGlassDialog] = useState<
+    | { kind: 'rename-self'; value: string }
+    | { kind: 'rename-peer'; userId: string; fullName: string; value: string }
+    | { kind: 'transfer-host'; userId: string; fullName: string }
+    | null
+  >(null);
   // Default 'closed' like Zoom so video stage gets 100% width immediately on join
   const [sideTab, setSideTab] = useState<'closed' | 'participants' | 'chat' | 'polls' | 'notes'>('closed');
   const [unreadChat, setUnreadChat] = useState(0);
@@ -2533,6 +2556,25 @@ export function MeetingStudio({
             ? `${byName} started recording this meeting.`
             : `${byName} stopped recording.`,
         );
+        return;
+      }
+
+      if (sig.type === 'studio-agenda') {
+        if (Array.isArray(payload.items)) {
+          setSyncedAgenda(payload.items as AgendaItem[]);
+        }
+        return;
+      }
+
+      if (sig.type === 'studio-timebox') {
+        if (payload && typeof payload.totalSec === 'number') {
+          setSyncedTimebox({
+            totalSec: Number(payload.totalSec),
+            remainingSec: Number(payload.remainingSec ?? 0),
+            endsAt: typeof payload.endsAt === 'number' ? payload.endsAt : null,
+            running: Boolean(payload.running),
+          });
+        }
         return;
       }
 
@@ -4354,17 +4396,10 @@ export function MeetingStudio({
       return;
     }
     const currentMe = room.participants.find((p) => p.userId === currentUser.id);
-    const next = window.prompt('Enter your display name:', currentMe?.fullName ?? currentUser.fullName);
-    if (!next || next.trim().length < 2) return;
-    try {
-      const updated = await post<MeetingRow>(`/meetings/${room.id}/rename-self`, {
-        newName: next.trim(),
-      });
-      setRoom(updated);
-      showToast('Display name updated.');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to rename.');
-    }
+    setGlassDialog({
+      kind: 'rename-self',
+      value: currentMe?.fullName ?? currentUser.fullName,
+    });
   };
 
   // Polls & Q&A handlers
@@ -5095,9 +5130,45 @@ export function MeetingStudio({
     }
   }, [activeSpeakerParticipant?.userId, layoutMode, networkStats.rttMs, room.participants, sfuActive, speakingUsers, visibleGalleryParticipants]);
 
+  const ambianceStyle: React.CSSProperties | undefined =
+    studioAmbiance === 'midnight-aurora'
+      ? {
+          backgroundColor: '#050914',
+          backgroundImage:
+            'radial-gradient(ellipse 70% 55% at 20% 10%, rgba(56,189,248,0.22), transparent 62%), radial-gradient(ellipse 60% 50% at 85% 90%, rgba(129,140,248,0.18), transparent 62%)',
+        }
+      : studioAmbiance === 'warm-bronze'
+        ? {
+            backgroundColor: '#0E0A07',
+            backgroundImage:
+              'radial-gradient(ellipse 68% 52% at 18% 12%, rgba(232,173,64,0.22), transparent 60%), radial-gradient(ellipse 65% 50% at 85% 88%, rgba(194,108,45,0.16), transparent 65%)',
+          }
+        : studioAmbiance === 'stealth-oled'
+          ? { backgroundColor: '#030406', backgroundImage: 'none' }
+          : undefined;
+
+  const cycleStudioAmbiance = () => {
+    const order = ['obsidian-gold', 'midnight-aurora', 'warm-bronze', 'stealth-oled'] as const;
+    const labels: Record<(typeof order)[number], string> = {
+      'obsidian-gold': 'Obsidian Gold',
+      'midnight-aurora': 'Midnight Aurora',
+      'warm-bronze': 'Warm Bronze',
+      'stealth-oled': 'Stealth OLED',
+    };
+    const next = order[(order.indexOf(studioAmbiance) + 1) % order.length]!;
+    setStudioAmbiance(next);
+    try {
+      localStorage.setItem('yh-studio-ambiance', next);
+    } catch {
+      /* ignore */
+    }
+    showToast(`Studio Ambiance: ${labels[next]}`);
+  };
+
   return (
     <div
       ref={studioRef}
+      style={ambianceStyle}
       onMouseMove={isFullscreen ? resetFullscreenAutoHide : undefined}
       onMouseDown={isFullscreen ? resetFullscreenAutoHide : undefined}
       onTouchStart={isFullscreen ? resetFullscreenAutoHide : undefined}
@@ -5268,6 +5339,25 @@ export function MeetingStudio({
               )}
             />
             <span className="hidden sm:inline">{networkStats.rttMs}ms</span>
+          </button>
+
+          <StudioTimeboxPill
+            externalState={syncedTimebox}
+            onSync={(state) => {
+              if (!publishRealtimeData('studio-timebox', state, '*')) {
+                void sendSignal('*', 'studio-timebox', state);
+              }
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={cycleStudioAmbiance}
+            title="Switch Studio Lighting Ambiance"
+            className="liquid-orb inline-flex h-7.5 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-white/85 hover:text-[#F5D06F]"
+          >
+            <Palette className="h-3.5 w-3.5 text-[#F5D06F]" />
+            <span className="hidden xl:inline">Ambiance</span>
           </button>
 
           {audioBlocked && (
@@ -5879,7 +5969,7 @@ export function MeetingStudio({
                     ['participants', `People (${room.participants.length})`],
                     ['chat', 'Chat'],
                     ['polls', 'Polls'],
-                    ['notes', 'Notes'],
+                    ['notes', 'Brief'],
                   ] as const
                 ).map(([tabKey, label]) => (
                   <button
@@ -6119,9 +6209,11 @@ export function MeetingStudio({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (window.confirm(`Transfer primary Host role to ${p.fullName}?`)) {
-                                      void hostAction('transfer-host', p.userId);
-                                    }
+                                    setGlassDialog({
+                                      kind: 'transfer-host',
+                                      userId: p.userId,
+                                      fullName: p.fullName,
+                                    });
                                   }}
                                   className="inline-flex items-center gap-0.5 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25"
                                 >
@@ -6149,10 +6241,12 @@ export function MeetingStudio({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const next = window.prompt(`Rename ${p.fullName}:`, p.fullName);
-                                    if (next && next.trim().length >= 2) {
-                                      void hostAction('rename', p.userId, { newName: next.trim() });
-                                    }
+                                    setGlassDialog({
+                                      kind: 'rename-peer',
+                                      userId: p.userId,
+                                      fullName: p.fullName,
+                                      value: p.fullName,
+                                    });
                                   }}
                                   className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70 hover:bg-white/20"
                                 >
@@ -6428,60 +6522,24 @@ export function MeetingStudio({
             )}
 
             {sideTab === 'notes' && (
-              <div className="flex flex-1 flex-col gap-3 p-3.5">
-                <p className="text-xs text-white/60">
-                  Shared meeting minutes & action items visible to the whole team.
-                </p>
-                <textarea
-                  value={notesDraft}
-                  onChange={(e) => setNotesDraft(e.target.value)}
-                  placeholder="Write decisions, owners, and follow-ups..."
-                  className="flex-1 resize-none rounded-xl border border-white/15 bg-white/5 p-3 text-xs leading-relaxed text-white placeholder:text-white/35 focus:border-[#D4A843] focus:outline-none"
-                />
-                <div className="flex gap-2">
-                  {!isGuest && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      className="flex-1"
-                      disabled={savingNotes}
-                      onClick={() => void saveNotes()}
-                    >
-                      {savingNotes ? 'Saving...' : 'Save Notes'}
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    title="Download Notes (.txt)"
-                    className="border-white/15 bg-white/10 text-white hover:bg-white/20"
-                    onClick={() => {
-                      const blob = new Blob([`${room.title}\n${room.roomCode}\n\n${notesDraft}`], {
-                        type: 'text/plain',
-                      });
-                      const u = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = u;
-                      a.download = `${room.roomCode}-notes.txt`;
-                      a.click();
-                      URL.revokeObjectURL(u);
-                    }}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                  </Button>
-                  {canHostControl && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      title="Export Attendance & Notes PDF"
-                      className="border-white/15 bg-white/10 text-emerald-300 hover:bg-white/20"
-                      onClick={() => void handleExportAttendancePdf()}
-                    >
-                      <FileDown className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <StudioAgendaPanel
+                roomTitle={room.title}
+                roomCode={room.roomCode}
+                participantNames={room.participants.map((p) => p.fullName)}
+                initialAgenda={room.agenda}
+                externalItems={syncedAgenda}
+                onSyncItems={(items) => {
+                  publishRealtimeData('studio-agenda', { items }, '*');
+                }}
+                notesDraft={notesDraft}
+                setNotesDraft={setNotesDraft}
+                savingNotes={savingNotes}
+                isGuest={isGuest}
+                canHostControl={canHostControl}
+                onSaveNotes={saveNotes}
+                onExportPdf={handleExportAttendancePdf}
+                onToast={showToast}
+              />
             )}
           </aside>
         )}
@@ -6768,6 +6826,24 @@ export function MeetingStudio({
                     </button>
                   ))}
                 </div>
+                <div className="grid grid-cols-2 gap-1.5 border-t border-white/10 pt-2">
+                  {[
+                    { emoji: '☕', label: 'BRB' },
+                    { emoji: '✅', label: 'Agree' },
+                    { emoji: '⏱️', label: 'Wrap Up' },
+                    { emoji: '✨', label: 'Great Point' },
+                  ].map((sig) => (
+                    <button
+                      key={sig.label}
+                      type="button"
+                      onClick={() => void sendReaction(`${sig.emoji} ${sig.label}`)}
+                      className="liquid-orb flex items-center justify-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-white/90 hover:text-[#F5D06F]"
+                    >
+                      <span>{sig.emoji}</span>
+                      <span>{sig.label}</span>
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => void toggleHandRaise()}
@@ -6921,7 +6997,112 @@ export function MeetingStudio({
         </div>
       </footer>
 
-      {/* ─── ZOOM PRO MODALS ─────────────────────────────────────────────── */}
+      {/* ─── YAKUNEX SPATIAL STUDIO MODALS ─────────────────────────────────── */}
+      {glassDialog && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+          onClick={() => setGlassDialog(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="liquid-glass-popover w-full max-w-sm rounded-[28px] p-5 text-white shadow-2xl"
+          >
+            {glassDialog.kind === 'transfer-host' ? (
+              <>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F5D06F]">
+                  Host Governance
+                </p>
+                <h3 className="mt-1 font-display text-lg font-bold text-white">
+                  Transfer Primary Host?
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-white/70">
+                  Hand over primary Host controls for this studio to{' '}
+                  <strong className="text-white">{glassDialog.fullName}</strong>.
+                </p>
+                <div className="mt-5 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGlassDialog(null)}
+                    className="liquid-orb rounded-full px-4 py-1.5 text-xs font-semibold text-white/85"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetId = glassDialog.userId;
+                      setGlassDialog(null);
+                      void hostAction('transfer-host', targetId);
+                    }}
+                    className="liquid-orb-gold rounded-full px-4 py-1.5 text-xs font-bold"
+                  >
+                    Transfer Host
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const cleaned = glassDialog.value.trim();
+                  if (cleaned.length < 2) return;
+                  const dialog = glassDialog;
+                  setGlassDialog(null);
+                  if (dialog.kind === 'rename-self') {
+                    try {
+                      const updated = await post<MeetingRow>(`/meetings/${room.id}/rename-self`, {
+                        newName: cleaned,
+                      });
+                      setRoom(updated);
+                      showToast('Display name updated.');
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : 'Unable to rename.');
+                    }
+                  } else {
+                    void hostAction('rename', dialog.userId, { newName: cleaned });
+                  }
+                }}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F5D06F]">
+                  Studio Identity
+                </p>
+                <h3 className="mt-1 font-display text-lg font-bold text-white">
+                  {glassDialog.kind === 'rename-self'
+                    ? 'Update Display Name'
+                    : `Rename ${glassDialog.fullName}`}
+                </h3>
+                <input
+                  autoFocus
+                  value={glassDialog.value}
+                  onChange={(e) => setGlassDialog({ ...glassDialog, value: e.target.value })}
+                  placeholder="Enter display name…"
+                  className="mt-3 h-10 w-full rounded-full border border-white/20 bg-black/35 px-4 text-xs text-white placeholder:text-white/40 focus:border-[#F5D06F] focus:outline-none"
+                />
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGlassDialog(null)}
+                    className="liquid-orb rounded-full px-4 py-1.5 text-xs font-semibold text-white/85"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={glassDialog.value.trim().length < 2}
+                    className="liquid-orb-gold rounded-full px-4 py-1.5 text-xs font-bold disabled:opacity-40"
+                  >
+                    Save Name
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 3D Liquid Glass Dialog Modal (replaces legacy browser prompt/confirm) */}
       <BreakoutRoomsModal
         open={breakoutModalOpen}
         rooms={room.breakoutRooms ?? []}

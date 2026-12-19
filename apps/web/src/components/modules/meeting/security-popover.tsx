@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertOctagon, Check, Lock, Shield, Unlock } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { MeetingRow } from './meeting-types';
@@ -17,6 +17,7 @@ export function SecurityPopover({
   onClose: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [confirmFreeze, setConfirmFreeze] = useState(false);
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -158,19 +159,36 @@ export function SecurityPopover({
           >
             Resume Studio Activities
           </button>
+        ) : confirmFreeze ? (
+          <div className="space-y-2 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-2.5">
+            <p className="text-[11px] font-medium leading-snug text-rose-100">
+              Freeze ALL video, audio, screen share &amp; chat and lock the studio now?
+            </p>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmFreeze(false)}
+                className="liquid-orb flex-1 rounded-full py-1.5 text-[11px] font-semibold text-white/85"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmFreeze(false);
+                  void onPanicSuspend();
+                  onClose();
+                }}
+                className="liquid-orb-ruby flex-1 rounded-full py-1.5 text-[11px] font-bold"
+              >
+                Freeze Now
+              </button>
+            </div>
+          </div>
         ) : (
           <button
             type="button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Freeze ALL participant video, audio, screen share & chat and lock the studio immediately?',
-                )
-              ) {
-                void onPanicSuspend();
-                onClose();
-              }
-            }}
+            onClick={() => setConfirmFreeze(true)}
             className="liquid-orb-ruby flex w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-xs font-bold"
           >
             <AlertOctagon className="h-3.5 w-3.5" /> Freeze All Activities

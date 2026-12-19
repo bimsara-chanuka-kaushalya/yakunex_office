@@ -109,11 +109,21 @@ export function MeetingsView() {
   } | null>(null);
   const handledUrlParamRef = useRef(false);
 
-  const openCreateModal = (mode: 'instant' | 'schedule') => {
+  const openCreateModal = (
+    mode: 'instant' | 'schedule',
+    preset?: { title: string; agenda: string },
+  ) => {
     setJoinError(null);
     setModalMode(mode);
-    if (mode === 'instant') {
-      setTitle(`${user?.fullName ?? 'Team'}'s Instant Meeting`);
+    if (preset) {
+      setTitle(preset.title);
+      setAgenda(preset.agenda);
+      setRecurrence('NONE');
+      if (mode === 'schedule') {
+        setStartsAt(new Date(Date.now() + 3600000).toISOString().slice(0, 16));
+      }
+    } else if (mode === 'instant') {
+      setTitle(`${user?.fullName ?? 'Team'}'s Instant Studio`);
       setAgenda('Live video sync & screen share huddle');
       setRecurrence('NONE');
     } else {
@@ -589,7 +599,7 @@ export function MeetingsView() {
           </div>
 
           {/* Right: 3D Liquid Glass Telemetry Pods */}
-          <div className="grid grid-cols-3 gap-2.5 lg:w-[330px]">
+            <div className="grid grid-cols-3 gap-2.5 lg:w-[330px]">
             <div className="liquid-glass rounded-[22px] p-3.5">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">Live Studios</p>
               <p className="mt-1 font-display text-2xl font-bold tabular-nums text-emerald-300">{liveCount}</p>
@@ -606,6 +616,47 @@ export function MeetingsView() {
             </div>
           </div>
         </div>
+
+        {/* 1-Click Executive Studio Launch Templates */}
+        {user?.role !== 'INTERN' && policy?.canCreate && (
+          <div className="relative mt-6 grid grid-cols-1 gap-2.5 border-t border-white/10 pt-5 sm:grid-cols-3">
+            {[
+              {
+                badge: '15m Sprint',
+                title: 'Executive Daily Standup',
+                subtitle: 'Blockers, today’s priorities & quick wins',
+                agenda: 'Yesterday completions\nToday top priorities\nBlockers & owners',
+              },
+              {
+                badge: '45m Showcase',
+                title: 'Client Pitch & Demo Studio',
+                subtitle: 'Live walkthrough, Q&A & next milestones',
+                agenda: 'Executive overview\nLive product demo\nClient feedback & action items',
+              },
+              {
+                badge: '60m Deep Dive',
+                title: 'Architecture & Delivery Review',
+                subtitle: 'System design, risks & sprint sign-off',
+                agenda: 'Architecture walkthrough\nPerformance & security checklist\nRelease timeline approval',
+              },
+            ].map((tpl) => (
+              <button
+                key={tpl.title}
+                type="button"
+                onClick={() => openCreateModal('instant', { title: tpl.title, agenda: tpl.agenda })}
+                className="liquid-orb group flex flex-col items-start rounded-2xl p-3.5 text-left transition hover:border-[#F5D06F]/50"
+              >
+                <span className="rounded-full bg-[#F5D06F]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#F5D06F]">
+                  {tpl.badge}
+                </span>
+                <p className="mt-1.5 font-display text-sm font-bold text-white group-hover:text-[#F5D06F]">
+                  {tpl.title}
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/60">{tpl.subtitle}</p>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {joinError && (

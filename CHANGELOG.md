@@ -7,6 +7,21 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v0.2.1.0] - 2026-12-18
+### Added (Next-Gen Executive Spatial Meeting Studio)
+- **Live Agenda, Action Items & 1-Click Task Creator (`studio-agenda-panel.tsx`)**: Replaced plain meeting notes with an interactive **Studio Brief** panel — add and check off live agenda items, push any action item straight into Yakunex Tasks (`POST /api/tasks`) with 1 click, write shared minutes, and copy/download a formatted Executive Brief (`.md`).
+- **Live Agenda Timebox Countdown (`studio-timebox-pill.tsx`)**: Added a floating Top HUD Timebox timer (`5m`, `10m`, `15m`, `30m` sprints) with warm-amber warning, urgent ruby pulse under 60s, and Web Audio chime on completion (zero server/DB overhead).
+- **4 Executive Studio Ambiance Themes (`meeting-studio.tsx`)**: Added instant 1-tap studio lighting presets (`Obsidian Gold`, `Midnight Aurora`, `Warm Bronze`, `Stealth OLED`) right in the Top HUD.
+- **Quick Studio Status Signals (`meeting-studio.tsx`)**: Added 1-tap `BRB ☕`, `Agree ✅`, `Wrap Up ⏱️`, and `Great Point ✨` live studio signals over DataChannel/reactions.
+- **1-Click Executive Studio Launch Templates (`collab-control-views.tsx`)**: Added `Executive Daily Standup (15m)`, `Client Pitch & Demo Studio (45m)`, and `Architecture & Delivery Review (60m)` quick-launch cards to the Meetings Command Deck.
+### Fixed & Polished (`v0.2.1.0`)
+- **Persistent + Cross-Peer Synced Agenda (`studio-agenda-panel.tsx`, `meeting-studio.tsx`)**: Persisted live Agenda & Action Items to `localStorage` per `roomCode` and synced changes live across participants via LiveKit DataChannel (zero extra Supabase writes).
+- **Cross-Peer Synced Timebox Timer (`studio-timebox-pill.tsx`, `meeting-studio.tsx`)**: Broadcasted start/pause/clear timer events over DataChannel/signals so every participant sees the exact synchronized countdown.
+- **Ambiance Persistence & 3D Liquid Glass Dialogs (`meeting-studio.tsx`)**: Persisted `studioAmbiance` in `localStorage` and replaced all legacy `window.prompt` / `window.confirm` popups (rename self, rename peer, transfer host) with inline 3D Liquid Glass modals.
+- **Project Picker in Quick Task Actions (`studio-agenda-panel.tsx`, `command-palette.tsx`)**: Added optional target Project selector dropdowns to both Meeting `+ Task` and `Ctrl+K` Quick Create Task, and aligned all `package.json` versions to `0.2.1`.
+
+---
+
 ## [v0.2.0.0] - 2026-12-18
 ### Major System Redesign — Executive Neo-Luxury Studio
 - **Executive Neo-Luxury Studio Design Language (`globals.css`, `card.tsx`, `button.tsx`)**: Replaced the legacy flat UI across all 15+ modules with Deep Obsidian Graphite (`#090B10` / `#12151E`), Warm Architectural Alabaster (`#F4F2EC`), Burnished Warm Amber-Gold (`#E8AD40` / `#F6CB6E`) accents, specular Bento surfaces, and frosted multi-layer glass docks.

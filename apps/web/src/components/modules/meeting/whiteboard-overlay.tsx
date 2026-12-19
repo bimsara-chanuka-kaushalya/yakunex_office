@@ -42,6 +42,11 @@ export function WhiteboardOverlay({
   const [color, setColor] = useState(mode === 'annotate' ? '#EF4444' : '#D4A843');
   const [width, setWidth] = useState(3);
   const [drawing, setDrawing] = useState(false);
+  const [textDraft, setTextDraft] = useState<{
+    pt: { x: number; y: number };
+    tool: 'text' | 'sticky';
+    value: string;
+  } | null>(null);
   const draftRef = useRef<WhiteboardStroke | null>(null);
 
   const drawStroke = useCallback(
@@ -188,18 +193,7 @@ export function WhiteboardOverlay({
     e.currentTarget.setPointerCapture(e.pointerId);
     const pt = getNormPoint(e);
     if (tool === 'text' || tool === 'sticky') {
-      const label = window.prompt(tool === 'sticky' ? 'Enter sticky note text:' : 'Enter annotation text:');
-      if (label && label.trim()) {
-        onAddStroke({
-          id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          tool,
-          color,
-          width,
-          points: [pt],
-          text: label.trim().slice(0, 140),
-          authorName,
-        });
-      }
+      setTextDraft({ pt, tool, value: '' });
       return;
     }
     setDrawing(true);
@@ -361,6 +355,58 @@ export function WhiteboardOverlay({
           onPointerCancel={onPointerUp}
           className="h-full w-full cursor-crosshair touch-none"
         />
+        {textDraft && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const label = textDraft.value.trim();
+              if (label) {
+                onAddStroke({
+                  id: `wb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  tool: textDraft.tool,
+                  color,
+                  width,
+                  points: [textDraft.pt],
+                  text: label.slice(0, 140),
+                  authorName,
+                });
+              }
+              setTextDraft(null);
+            }}
+            style={{
+              left: `${Math.min(72, Math.max(4, textDraft.pt.x * 100))}%`,
+              top: `${Math.min(78, Math.max(6, textDraft.pt.y * 100))}%`,
+            }}
+            className="liquid-glass-popover absolute z-50 flex w-60 flex-col gap-2 rounded-2xl p-3 text-white shadow-2xl"
+          >
+            <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#F5D06F]">
+              {textDraft.tool === 'sticky' ? 'New Sticky Note' : 'Live Ink Text'}
+            </span>
+            <input
+              autoFocus
+              value={textDraft.value}
+              onChange={(e) => setTextDraft({ ...textDraft, value: e.target.value })}
+              placeholder={textDraft.tool === 'sticky' ? 'Type note…' : 'Type text…'}
+              className="h-8 rounded-full border border-white/20 bg-black/35 px-3 text-xs text-white placeholder:text-white/40 focus:border-[#F5D06F] focus:outline-none"
+            />
+            <div className="flex justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setTextDraft(null)}
+                className="liquid-orb rounded-full px-3 py-1 text-[11px] font-semibold text-white/80"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!textDraft.value.trim()}
+                className="liquid-orb-gold rounded-full px-3 py-1 text-[11px] font-bold disabled:opacity-40"
+              >
+                Place
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
