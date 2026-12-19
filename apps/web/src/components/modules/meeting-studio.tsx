@@ -589,18 +589,18 @@ function ParticipantTile({
   return (
     <div
       className={cn(
-        'liquid-video-pod group relative overflow-hidden rounded-[26px] transition-all duration-300',
+        'broadcast-pod group relative overflow-hidden rounded-[18px] transition-all duration-200',
         virtualBackdropClass,
-        fillStage ? 'h-full w-full min-h-[360px]' : compact ? 'aspect-video w-full shrink-0' : 'aspect-video w-full',
+        fillStage ? 'h-full w-full min-h-[280px] sm:min-h-[360px]' : compact ? 'aspect-video w-full shrink-0' : 'aspect-video w-full',
         isSpotlight
-          ? '!border-[#F5D06F]/80 ring-2 ring-[#F5D06F]/60 shadow-[0_0_44px_-4px_rgba(245,208,111,0.45)]'
+          ? '!border-[#E8AD40]/85 ring-2 ring-[#E8AD40]/50 shadow-[0_0_36px_-6px_rgba(232,173,64,0.45)]'
           : isSpeaking && participant.micOn
-            ? '!border-emerald-400/75 ring-2 ring-emerald-400/55 shadow-[0_0_38px_-4px_rgba(52,211,153,0.42)]'
-            : '',
+            ? '!border-emerald-400/80 ring-2 ring-emerald-400/45 shadow-[0_0_30px_-6px_rgba(52,211,153,0.4)]'
+            : 'hover:border-white/20',
       )}
     >
-      {/* Top optical specular sheen across video pod */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-white/[0.09] to-transparent" />
+      {/* Subtle architectural corner sheen */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
 
       {hasLiveVideo ? (
         <div className="relative h-full w-full">
@@ -5174,16 +5174,15 @@ export function MeetingStudio({
       onTouchStart={isFullscreen ? resetFullscreenAutoHide : undefined}
       onKeyDown={isFullscreen ? resetFullscreenAutoHide : undefined}
       className={cn(
-        'liquid-spatial-canvas relative flex flex-col overflow-hidden text-white shadow-2xl',
+        'broadcast-stage relative flex flex-col overflow-hidden text-white shadow-2xl',
         standalone || isFullscreen
-          ? 'fixed inset-0 z-50 h-screen w-screen rounded-none border-0'
-          : 'h-[calc(100vh-110px)] min-h-[640px] rounded-[32px] border border-white/15',
+          ? 'fixed inset-0 z-50 h-dvh w-screen rounded-none border-0'
+          : 'h-[calc(100dvh-10.25rem)] min-h-[500px] rounded-[22px] border border-white/[0.09] md:h-[calc(100dvh-5.75rem)] md:min-h-[540px]',
         isFullscreen && controlsHidden && 'cursor-none',
       )}
     >
-      {/* Ambient spatial aurora light wells */}
-      <div className="pointer-events-none absolute -left-28 -top-28 h-80 w-80 rounded-full bg-[#D4A843]/14 blur-[120px]" />
-      <div className="pointer-events-none absolute -right-28 top-1/4 h-80 w-80 rounded-full bg-sky-400/10 blur-[125px]" />
+      {/* Subtle warm executive top edge accent */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-px bg-gradient-to-r from-transparent via-[#E8AD40]/55 to-transparent" />
       {/* Hidden video element powering Picture-in-Picture floating window */}
       <video
         ref={pipVideoRef}
@@ -5216,26 +5215,26 @@ export function MeetingStudio({
           </div>
         ))}
 
-      {/* ─── FLOATING YAKUNEX SPATIAL 3D LIQUID GLASS TOP HUD ─────────────── */}
+      {/* ─── EXECUTIVE BROADCAST TOP BAR (Single-row, zero overlap) ─────── */}
       <header
         className={cn(
-          'relative z-30 flex flex-wrap items-center justify-between gap-2.5 px-4 pb-1 pt-3.5 transition-all duration-300',
-          isFullscreen && controlsHidden && 'pointer-events-none h-0 overflow-hidden py-0 opacity-0',
+          'broadcast-bar relative z-30 flex min-h-[56px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-2 transition-all duration-300 sm:gap-3 sm:px-4',
+          isFullscreen && controlsHidden && 'pointer-events-none h-0 min-h-0 overflow-hidden border-0 py-0 opacity-0',
         )}
       >
-        {/* Left Floating 3D Liquid Glass Identity Capsule */}
-        <div className="liquid-glass flex min-w-0 items-center gap-2.5 rounded-full px-2.5 py-1.5">
-          <div className="relative">
+        {/* Left: Studio Identity & Info Popover */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setShowMeetingInfo((v) => !v)}
-              title="Spatial Studio Details & DTLS-SRTP Encryption"
-              className="liquid-orb-gold flex h-8 w-8 items-center justify-center rounded-full"
+              title="Studio Details & DTLS-SRTP Encryption"
+              className="liquid-orb-gold flex h-8 w-8 items-center justify-center rounded-xl"
             >
               <Shield className="h-4 w-4" />
             </button>
             {showMeetingInfo && (
-              <div className="liquid-glass-popover absolute left-0 top-11 z-50 w-76 space-y-3 rounded-[26px] p-4 text-xs text-white">
+              <div className="liquid-glass-popover absolute left-0 top-11 z-50 w-[min(304px,86vw)] space-y-3 rounded-[20px] p-4 text-xs text-white">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#F5D06F]">
@@ -5324,8 +5323,8 @@ export function MeetingStudio({
           </div>
         </div>
 
-        {/* Right Floating 3D Liquid Glass Stage Capsule */}
-        <div className="liquid-glass flex flex-wrap items-center gap-1.5 rounded-full px-2 py-1.5">
+        {/* Right: Telemetry, Timebox, Ambiance, Layout & Window Controls */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={() => setShowStatsModal(true)}
@@ -5882,7 +5881,7 @@ export function MeetingStudio({
             </div>
           ) : (
             <div className="flex h-full w-full flex-col gap-3">
-              <div className={cn('grid w-full flex-1 content-center gap-4', gridColsClass)}>
+              <div className={cn('grid w-full flex-1 content-center gap-2.5 sm:gap-3.5', gridColsClass)}>
                 {visibleGalleryParticipants.map((p) => {
                   const isSelf = p.userId === currentUser.id;
                   const react = [...reactions].reverse().find((r) => r.userId === p.userId)?.emoji;
@@ -5959,9 +5958,15 @@ export function MeetingStudio({
           )}
         </div>
 
-        {/* Floating 3D Liquid Glass Spatial Inspector: People | Chat | Polls | Notes */}
+        {/* Architectural Slide-Over Drawer (overlay on mobile, docked hairline rail on desktop) */}
         {sideTab !== 'closed' && (
-          <aside className="liquid-glass m-3 ml-0 flex w-full max-w-[364px] shrink-0 flex-col overflow-hidden rounded-[30px]">
+          <>
+            <div
+              className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] md:hidden"
+              onClick={() => setSideTab('closed')}
+              aria-hidden="true"
+            />
+            <aside className="broadcast-drawer fixed inset-y-0 right-0 z-40 flex w-[min(360px,92vw)] shrink-0 flex-col overflow-hidden border-l shadow-2xl md:static md:z-auto md:w-[352px] md:shadow-none">
             <div className="flex items-center justify-between border-b border-white/12 px-3.5 py-3">
               <div className="flex flex-wrap gap-1 rounded-full border border-white/12 bg-black/25 p-1">
                 {(
@@ -6541,18 +6546,19 @@ export function MeetingStudio({
                 onToast={showToast}
               />
             )}
-          </aside>
+            </aside>
+          </>
         )}
       </div>
 
       {/* ─── FLOATING YAKUNEX VISION-OS 3D LIQUID GLASS CONTROL DOCK ───────── */}
       <footer
         className={cn(
-          'relative z-30 flex justify-center px-3 pb-3.5 pt-1 transition-all duration-300',
-          isFullscreen && controlsHidden && 'pointer-events-none h-0 overflow-hidden py-0 opacity-0',
+          'broadcast-bar relative z-30 flex shrink-0 justify-center border-t border-white/[0.08] px-2.5 py-2.5 transition-all duration-300 sm:px-4',
+          isFullscreen && controlsHidden && 'pointer-events-none h-0 overflow-hidden border-0 py-0 opacity-0',
         )}
       >
-        <div className="liquid-glass-dock flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-[30px] px-3 py-2 sm:gap-2 sm:px-4">
+        <div className="flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:justify-center sm:gap-3">
         {/* Left Pod: Tactile 3D Liquid Glass Audio & Lens Orbs */}
         <div className="flex items-center gap-1.5">
           <div className="relative flex items-stretch rounded-full border border-white/18 bg-white/[0.06] shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.3)]">
@@ -6774,7 +6780,7 @@ export function MeetingStudio({
             <MessagesSquare className="h-4 w-4" />
             <span className="hidden md:inline">Chat</span>
             {unreadChat > 0 && (
-              <span className="liquid-orb-ruby ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-bold">
+              <span className="liquid-orb-ruby ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none">
                 {unreadChat}
               </span>
             )}
@@ -7318,10 +7324,10 @@ export function PreJoinGreenRoom({
   };
 
   return (
-    <div className="liquid-glass mx-auto max-w-5xl rounded-[34px] p-6 text-white md:p-8">
-      <div className="grid gap-7 md:grid-cols-[1.45fr_1fr] md:items-center">
-        {/* 3D Liquid Glass Spatial Mirror Preview */}
-        <div className="liquid-video-pod relative aspect-video overflow-hidden rounded-[26px]">
+    <div className="broadcast-stage mx-auto max-w-5xl rounded-[24px] border border-white/[0.09] p-5 text-white shadow-2xl sm:p-6 md:p-7">
+      <div className="grid gap-6 md:grid-cols-[1.45fr_1fr] md:items-center">
+        {/* Executive Broadcast Camera Preview */}
+        <div className="broadcast-pod relative aspect-video overflow-hidden rounded-[18px]">
           {camOn && previewStream?.getVideoTracks().some((t) => t.readyState === 'live') ? (
             <VideoCanvas stream={previewStream} mirrored />
           ) : (

@@ -83,6 +83,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const isFullWorkspace =
+    pathname === '/chat' ||
+    pathname === '/meetings' ||
+    Boolean(pathname?.startsWith('/chat/')) ||
+    Boolean(pathname?.startsWith('/meetings/'));
+
   return (
     <div className="studio-canvas min-h-dvh md:flex">
       {/* Collapsible Frosted Glass Sidebar */}
@@ -132,8 +138,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        <main id="main" className="flex-1 px-3.5 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-24 lg:px-8 lg:pt-7">
-          <div className="mx-auto w-full max-w-7xl animate-fade-in">{children}</div>
+        <main
+          id="main"
+          className={cn(
+            'flex-1',
+            isFullWorkspace
+              ? 'px-2.5 pb-20 pt-2.5 sm:px-4 sm:py-3.5 md:pb-4 lg:px-5'
+              : 'px-3.5 pb-24 pt-4 sm:px-6 sm:pt-6 md:pb-24 lg:px-8 lg:pt-7',
+          )}
+        >
+          <div className={cn('mx-auto w-full animate-fade-in', isFullWorkspace ? 'max-w-[1600px]' : 'max-w-7xl')}>
+            {children}
+          </div>
         </main>
       </div>
 

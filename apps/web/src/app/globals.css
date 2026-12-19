@@ -222,6 +222,37 @@
       linear-gradient(180deg, #090b12 0%, #05060a 100%);
   }
 
+  /* ─── Yakunex v0.2.2.0 Executive Broadcast Studio (Architectural Stage) ─── */
+  .broadcast-stage {
+    background-color: #07090e;
+    background-image:
+      radial-gradient(ellipse 55% 40% at 50% 0%, rgba(232, 173, 64, 0.11) 0%, transparent 68%),
+      radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+      linear-gradient(180deg, #090c13 0%, #06080c 100%);
+    background-size: 100% 100%, 28px 28px, 100% 100%;
+  }
+
+  .broadcast-bar {
+    background: rgba(9, 12, 19, 0.9);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  .broadcast-pod {
+    background: linear-gradient(180deg, #121621 0%, #0b0e16 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 14px 36px -18px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .broadcast-drawer {
+    background: rgba(11, 14, 22, 0.96);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+
   /* Primary 3D Liquid Glass panel (dark spatial studio) */
   .liquid-glass {
     background: linear-gradient(

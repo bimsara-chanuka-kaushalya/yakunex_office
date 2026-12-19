@@ -7,6 +7,18 @@ All notable changes to **Yakunex Hub** follow Semantic Versioning (`vMAJOR.MINOR
 
 ---
 
+## [v0.2.2.0] - 2026-12-19
+### Security & Privacy (Strict Recipient-Only Notification Targeting)
+- **Fixed Private Meeting Notification Leaks (`workspace.service.ts`)**: `pushMeetingNotification` now delivers invited-only meetings strictly to `[...invitedUserIds, organizerId, ...coHostIds, ...participants]` (excluding `removedUserIds`) without falling through to `allowedRoles`.
+- **Fixed Approval, Profile & DP Notification Broadcasts (`workspace.service.ts`)**: Restricted `createApproval` notifications to `['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER']` (and `['SUPER_ADMIN', 'ADMIN']` for `PROFILE_CHANGE`/`PROFILE_UPDATE`/`DP_CHANGE`), removed `PROJECT_MANAGER` from DP approvals, restricted `requestProfileChange` strictly to HR/Super Admin (previously leaked to everyone!), and stopped direct `targetUserId` alerts from leaking even to Super Admin.
+- **Secured `markNotificationRead` & Targeted Announcements (`workspace.service.ts`)**: Verified `isNotificationVisibleToActor` before marking notifications read, added optional `allowedRoles`/`targetUserIds` targeting to `createAnnouncement`, and added comprehensive Jest privacy tests (`workspace-admin-data.spec.ts`).
+
+### Redesign & Layout Bug Fixes (Executive Broadcast Studio)
+- **Brand-New Executive Broadcast Studio Meeting UI (`globals.css`, `meeting-studio.tsx`, `collab-control-views.tsx`)**: Replaced noisy purple/cyan meeting blobs with a crisp architectural **Obsidian Matte `#07090E` + Burnished Warm Amber `#E8AD40`** broadcast stage featuring a subtle dot-grid canvas, single-row `h-14` Broadcast Header, framed `rounded-[18px]` Video Pods, responsive slide-over drawer (mobile overlay + docked desktop rail), and grounded 3-zone Console Footer.
+- **App-Wide Layout, Height & Margin Bug Fixes (`app-shell.tsx`, `studio-quick-dock.tsx`, `chat-view.tsx`, `meeting-studio.tsx`)**: Removed excessive `pb-24` gap on `/meetings` and `/chat`, hid the desktop floating `StudioQuickDock` on `/chat` so it never covers the message composer, removed `-mx-1` negative margin in `chat-view.tsx`, fixed invalid `w-76` and `py-0.2` classes in `meeting-studio.tsx`, and aligned `h-[calc(100dvh-5.75rem)]` across Chat & Meetings for zero double-scrolling.
+
+---
+
 ## [v0.2.1.1] - 2026-12-19
 ### Cleanup, Fixes & Testing
 - **Removed Dead Code & Unused Dependencies**: Deleted unused legacy Leaflet/OpenStreetMap component (`live-location-map.tsx`), removed unused `leaflet` and `@types/leaflet` packages from `apps/web/package.json`, removed unused `.glass-card` CSS rule, removed stale `apps/web/tsconfig.tsbuildinfo`, and updated stale legacy Zoom/WhatsApp comments and nav descriptions (`nav.ts`, `alerts.ts`, `meeting-studio.tsx`, `chat-view.tsx`).

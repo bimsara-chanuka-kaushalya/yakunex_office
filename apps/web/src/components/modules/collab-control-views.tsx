@@ -526,23 +526,23 @@ export function MeetingsView() {
   const activePeople = meetings.reduce((sum, m) => sum + (m.participants?.length ?? 0), 0);
 
   return (
-    <div className="space-y-6">
-      {/* Yakunex Spatial Meet — 3D Liquid Glass Command Deck */}
-      <section className="liquid-spatial-canvas relative overflow-hidden rounded-[32px] border border-white/15 p-6 text-white shadow-2xl md:p-8">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#D4A843]/20 blur-[105px]" />
-        <div className="pointer-events-none absolute -bottom-24 left-12 h-64 w-64 rounded-full bg-sky-400/12 blur-[110px]" />
+    <div className="space-y-5">
+      {/* Yakunex Executive Broadcast Studio — Command Deck */}
+      <section className="broadcast-stage relative overflow-hidden rounded-[24px] border border-white/[0.09] p-5 text-white shadow-2xl sm:p-6 md:p-7">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E8AD40]/50 to-transparent" />
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-4">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5D06F]">
-                Yakunex Spatial Studio · 3D Liquid Glass
-              </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Spatial Meetings &amp; Live Collaboration
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#E8AD40]/30 bg-[#E8AD40]/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#F6CB6E]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Yakunex Broadcast Studio
+              </div>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+                Meetings &amp; Live Collaboration
               </h2>
-              <p className="mt-1 text-xs text-white/65 sm:text-sm">
-                Bespoke spatial audio-video pods, live screen presentation, breakout pods &amp; DTLS-SRTP security.
+              <p className="mt-1 max-w-xl text-xs text-white/60 sm:text-sm">
+                Architectural studio rooms with encrypted SFU audio-video, synced agenda timeboxing, breakout pods &amp; live task capture.
               </p>
             </div>
 

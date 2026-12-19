@@ -670,8 +670,8 @@ export function ChatView() {
   ];
 
   return (
-    <div className="-mx-1 sm:mx-0">
-      <div className="liquid-surface-adaptive grid h-[calc(100dvh-8.5rem)] min-h-[520px] overflow-hidden rounded-[28px] md:grid-cols-[348px_1fr]">
+    <div className="w-full">
+      <div className="liquid-surface-adaptive grid h-[calc(100dvh-10.25rem)] min-h-[480px] overflow-hidden rounded-[22px] md:h-[calc(100dvh-5.75rem)] md:grid-cols-[320px_minmax(0,1fr)]">
         {/* ── Conversation list (3D Frosted Glass Sidebar) ─────────────────── */}
         <aside className={cn('min-h-0 flex-col border-line/60 bg-surface/45 backdrop-blur-2xl dark:bg-white/[0.02] md:flex md:border-r', mobileShowConversation ? 'hidden' : 'flex')}>
           <div className="flex items-center justify-between px-4 pb-2.5 pt-4">

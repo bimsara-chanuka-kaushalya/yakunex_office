@@ -27,8 +27,10 @@ export function StudioQuickDock({ onOpenMobileMenu }: { onOpenMobileMenu: () => 
   const { user } = useAuth();
   const [minimized, setMinimized] = useState(false);
 
-  // Hide floating dock inside full-screen meeting room
-  if (pathname?.startsWith('/meet')) return null;
+  // Hide floating dock inside full-screen meeting room and avoid covering chat composer on desktop
+  const isMeetRoute = Boolean(pathname?.startsWith('/meet'));
+  const isChatRoute = Boolean(pathname?.startsWith('/chat'));
+  if (isMeetRoute) return null;
 
   const isIntern = user?.role === 'INTERN';
   const meetHref = isIntern ? '/meetings' : '/meet?instant=1';
@@ -49,7 +51,8 @@ export function StudioQuickDock({ onOpenMobileMenu }: { onOpenMobileMenu: () => 
 
   return (
     <>
-      {/* Desktop Floating Quick-Action Pill Bar */}
+      {/* Desktop Floating Quick-Action Pill Bar (hidden on /chat so composer is never covered) */}
+      {!isChatRoute && (
       <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 hidden justify-center px-4 md:flex">
         {minimized ? (
           <button
@@ -123,6 +126,7 @@ export function StudioQuickDock({ onOpenMobileMenu }: { onOpenMobileMenu: () => 
           </nav>
         )}
       </div>
+      )}
 
       {/* Mobile-First Frosted Glass Bottom Navigation Dock */}
       <nav

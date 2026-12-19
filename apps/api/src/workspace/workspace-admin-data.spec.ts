@@ -94,4 +94,53 @@ describe('Super Admin data manager & sidebar access', () => {
     expect(cleanup.ok).toBe(true);
     expect(cleanup.afterKb).toBeLessThanOrEqual(cleanup.beforeKb);
   });
+
+  it('delivers notifications strictly to the relevant recipients only', async () => {
+    const { svc } = makeService();
+    const staffA = user('usr_sa1', Role.STAFF, 'Staff A');
+    const staffB = user('usr_sb1', Role.STAFF, 'Staff B');
+    const intern = user('usr_in1', Role.INTERN, 'Intern One');
+
+    // 1) Direct personal alert must NOT leak even to Super Admin
+    const direct = {
+      id: 'ntf_direct',
+      type: 'SYSTEM' as const,
+      title: 'Personal Alert',
+      body: 'Private',
+      targetUserId: staffA.id,
+      readByIds: [],
+      authorName: 'System',
+      createdAt: new Date().toISOString(),
+    };
+    expect(svc.isNotificationVisibleToActor(direct, staffA)).toBe(true);
+    expect(svc.isNotificationVisibleToActor(direct, staffB)).toBe(false);
+    expect(svc.isNotificationVisibleToActor(direct, admin)).toBe(false);
+
+    // 2) Invited-only meeting alert must NOT leak to uninvited Staff B even if allowedRoles includes STAFF
+    const mtg = await svc.scheduleMeeting(pm, {
+      title: 'Private Sync',
+      instant: true,
+      allowedRoles: ['STAFF', 'PROJECT_MANAGER'],
+      invitedUserIds: [staffA.id],
+    });
+    const pmNotifs = await svc.listNotifications(pm);
+    const mtgNotif = pmNotifs.find((n) => n.meetingId === mtg.id);
+    expect(mtgNotif).toBeDefined();
+    expect(svc.isNotificationVisibleToActor(mtgNotif!, staffA)).toBe(true);
+    expect(svc.isNotificationVisibleToActor(mtgNotif!, pm)).toBe(true);
+    expect(svc.isNotificationVisibleToActor(mtgNotif!, staffB)).toBe(false);
+    expect(svc.isNotificationVisibleToActor(mtgNotif!, intern)).toBe(false);
+
+    // 3) Approval & profile change alerts must NOT leak to Staff or Interns
+    await svc.createApproval(staffA, { type: 'EXPENSE', title: 'Cab Receipt', amount: 1500 });
+    const staffBNotifs = await svc.listNotifications(staffB);
+    const internNotifs = await svc.listNotifications(intern);
+    expect(staffBNotifs.some((n) => n.title.includes('Cab Receipt'))).toBe(false);
+    expect(internNotifs.some((n) => n.title.includes('Cab Receipt'))).toBe(false);
+    const adminNotifs = await svc.listNotifications(admin);
+    expect(adminNotifs.some((n) => n.title.includes('Cab Receipt'))).toBe(true);
+
+    // 4) Users cannot mark someone else's private notification as read
+    await expect(svc.markNotificationRead(staffB, mtgNotif!.id)).rejects.toThrow(/Notification not found/);
+  });
 });

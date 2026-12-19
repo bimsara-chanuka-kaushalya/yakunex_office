@@ -4138,6 +4138,19 @@ export class WorkspaceService implements OnModuleInit {
     kind: 'STARTED' | 'SCHEDULED',
   ): Promise<void> {
     const isLive = kind === 'STARTED';
+    const removedSet = new Set(mtg.removedUserIds ?? []);
+    const hasExplicitInvites = Array.isArray(mtg.invitedUserIds) && mtg.invitedUserIds.length > 0;
+    const explicitRecipients = hasExplicitInvites
+      ? Array.from(
+          new Set([
+            ...(mtg.invitedUserIds ?? []),
+            ...(mtg.organizerId ? [mtg.organizerId] : []),
+            ...(mtg.coHostIds ?? []),
+            ...mtg.participants.map((p) => p.userId),
+          ]),
+        ).filter((uid) => uid && !removedSet.has(uid))
+      : undefined;
+
     const item = {
       id: `ntf_${randomUUID().slice(0, 8)}`,
       type: 'MEETING' as const,
@@ -4146,8 +4159,13 @@ export class WorkspaceService implements OnModuleInit {
         ? `${actor.fullName} started "${mtg.title}" (${mtg.roomCode}). Join now!`
         : `${actor.fullName} scheduled "${mtg.title}" (${mtg.roomCode}) for ${new Date(mtg.startsAt).toLocaleString('en-LK', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Colombo' })}.`,
       targetUserId: '*',
-      allowedRoles: mtg.allowedRoles && mtg.allowedRoles.length > 0 ? mtg.allowedRoles : ['ALL'],
-      targetUserIds: mtg.invitedUserIds && mtg.invitedUserIds.length > 0 ? mtg.invitedUserIds : undefined,
+      // When explicit invitees exist, deliver STRICTLY to them (plus host/co-hosts/participants) — never leak to other roles.
+      allowedRoles: hasExplicitInvites
+        ? undefined
+        : mtg.allowedRoles && mtg.allowedRoles.length > 0
+          ? mtg.allowedRoles
+          : ['ALL'],
+      targetUserIds: explicitRecipients,
       meetingId: mtg.id,
       roomCode: mtg.roomCode,
       actionUrl: `/meet?room=${mtg.roomCode}`,
@@ -6664,16 +6682,24 @@ export class WorkspaceService implements OnModuleInit {
       createdAt: new Date().toISOString(),
     };
     this.approvals.unshift(item);
-    this.notifications.unshift({
+    const approvalRoles =
+      item.type === 'PROFILE_CHANGE' || item.type === 'PROFILE_UPDATE' || item.type === 'DP_CHANGE'
+        ? ['SUPER_ADMIN', 'ADMIN']
+        : ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER'];
+    const approvalNotif = {
       id: `ntf_${randomUUID().slice(0, 8)}`,
-      type: 'APPROVAL',
+      type: 'APPROVAL' as const,
       title: `New Approval Request: ${item.title}`,
       body: `${actor.fullName} submitted a ${item.type} request.`,
       targetUserId: '*',
+      allowedRoles: approvalRoles,
+      actionUrl: '/approvals',
       readByIds: [actor.id],
       authorName: actor.fullName,
       createdAt: new Date().toISOString(),
-    });
+    };
+    this.notifications.unshift(approvalNotif);
+    this.notificationBus.emit('notification', { organizationId: actor.organizationId, notification: approvalNotif });
     this.persistState(actor.organizationId);
     return item;
   }
@@ -6989,16 +7015,30 @@ export class WorkspaceService implements OnModuleInit {
     n: WorkspaceService['notifications'][number],
     actor: AuthUser,
   ): boolean {
-    if (n.targetUserId !== '*' && n.targetUserId !== actor.id) return false;
-    if (actor.role === Role.SUPER_ADMIN) return true;
+    // 1) Direct personal notifications: strictly ONLY that recipient (even admins do not see personal alerts).
+    if (n.targetUserId !== '*') {
+      return n.targetUserId === actor.id;
+    }
+    // 2) Explicit recipient lists (e.g., invited-only meetings, targeted announcements):
+    //    never fall through to allowedRoles so uninvited people NEVER receive them.
     const hasSpecificUsers = Array.isArray(n.targetUserIds) && n.targetUserIds.length > 0;
+    if (hasSpecificUsers) {
+      if (n.targetUserIds!.includes(actor.id)) return true;
+      return false;
+    }
+    // 3) Exclude users removed from a meeting from seeing that meeting's notification.
+    if (n.type === 'MEETING' && n.meetingId) {
+      const mtg = this.meetings.find((m) => m.id === n.meetingId);
+      if (mtg?.removedUserIds?.includes(actor.id)) return false;
+    }
+    // 4) Super Admin sees broadcast/role-scoped operational & approval alerts.
+    if (actor.role === Role.SUPER_ADMIN) return true;
+    // 5) Role-scoped notifications.
     const hasCustomRoles =
       Array.isArray(n.allowedRoles) &&
       n.allowedRoles.length > 0 &&
       !n.allowedRoles.includes('ALL');
-    if (hasSpecificUsers && n.targetUserIds!.includes(actor.id)) return true;
     if (hasCustomRoles) return n.allowedRoles!.includes(actor.role);
-    if (hasSpecificUsers) return false;
     return true;
   }
 
@@ -7030,12 +7070,23 @@ export class WorkspaceService implements OnModuleInit {
     if (title.length < 2 || !message) {
       throw new BadRequestException('Announcement title and message are required.');
     }
+    const rawRoles = Array.isArray(body.allowedRoles)
+      ? body.allowedRoles.map((r) => String(r).toUpperCase()).filter(Boolean)
+      : [];
+    const rawUsers = Array.isArray(body.targetUserIds)
+      ? body.targetUserIds.map((u) => String(u).trim()).filter(Boolean)
+      : [];
     const item = {
       id: `ntf_${randomUUID().slice(0, 8)}`,
       type: 'ANNOUNCEMENT' as const,
       title,
       body: message,
       targetUserId: '*',
+      ...(rawUsers.length > 0
+        ? { targetUserIds: Array.from(new Set([actor.id, ...rawUsers])) }
+        : rawRoles.length > 0 && !rawRoles.includes('ALL')
+          ? { allowedRoles: rawRoles }
+          : {}),
       readByIds: [actor.id],
       authorName: actor.fullName,
       createdAt: new Date().toISOString(),
@@ -7052,7 +7103,9 @@ export class WorkspaceService implements OnModuleInit {
   async markNotificationRead(actor: AuthUser, id: string) {
     await this.syncSnapshotFromSupabase(actor.organizationId, true);
     const item = this.notifications.find((n) => n.id === id);
-    if (!item) throw new NotFoundException('Notification not found.');
+    if (!item || !this.isNotificationVisibleToActor(item, actor)) {
+      throw new NotFoundException('Notification not found.');
+    }
     if (!item.readByIds.includes(actor.id)) {
       item.readByIds.push(actor.id);
       await this.persistStateNow(actor.organizationId);
@@ -7205,17 +7258,20 @@ export class WorkspaceService implements OnModuleInit {
         createdAt: new Date().toISOString(),
       };
       this.approvals.unshift(item);
-      this.notifications.unshift({
+      const dpNotif = {
         id: `ntf_${randomUUID().slice(0, 8)}`,
-        type: 'APPROVAL',
+        type: 'APPROVAL' as const,
         title: `DP Change Approval: ${actor.fullName}`,
         body: `${actor.fullName} requested a new profile picture. Review in Approval Center.`,
         targetUserId: '*',
-        allowedRoles: ['SUPER_ADMIN', 'ADMIN', 'PROJECT_MANAGER'],
+        allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
+        actionUrl: '/approvals',
         readByIds: [actor.id],
         authorName: actor.fullName,
         createdAt: new Date().toISOString(),
-      });
+      };
+      this.notifications.unshift(dpNotif);
+      this.notificationBus.emit('notification', { organizationId: actor.organizationId, notification: dpNotif });
       await this.persistStateNow(actor.organizationId);
       const current = await this.getEmployeeProfile(actor, actor.id, true);
       return {
@@ -7259,16 +7315,20 @@ export class WorkspaceService implements OnModuleInit {
       createdAt: new Date().toISOString(),
     };
     this.approvals.unshift(item);
-    this.notifications.unshift({
+    const profNotif = {
       id: `ntf_${randomUUID().slice(0, 8)}`,
-      type: 'APPROVAL',
+      type: 'APPROVAL' as const,
       title: `Profile Change Request: ${label}`,
       body: `${actor.fullName} requested to update ${label} to "${val}".`,
       targetUserId: '*',
+      allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
+      actionUrl: '/approvals',
       readByIds: [actor.id],
       authorName: actor.fullName,
       createdAt: new Date().toISOString(),
-    });
+    };
+    this.notifications.unshift(profNotif);
+    this.notificationBus.emit('notification', { organizationId: actor.organizationId, notification: profNotif });
     this.persistState(actor.organizationId);
     return item;
   }
